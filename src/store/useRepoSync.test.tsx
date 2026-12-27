@@ -19,7 +19,7 @@ async function fixture(){
  const c=parseSource('owner/life'),key=await sourceKey(c);store.add(c,key,true)
  let seq=0;const env={now:1000,online:true,visible:true,canWrite:true}
  const get=vi.fn(async (u:string|URL|Request)=>response(String(u)))
- const deps:LifecycleDeps={store,reserved:new Set(),get,now:()=>env.now,online:()=>env.online,visible:()=>env.visible,canWrite:()=>env.canWrite,lock:async<T>(fn:()=>T)=>fn(),token:()=>String(++seq)}
+ const deps:LifecycleDeps={store,reserved:new Set(),get,now:()=>env.now,online:()=>env.online,visible:()=>env.visible,canWrite:()=>env.canWrite,lock:async<T,>(fn:()=>T)=>fn(),token:()=>String(++seq)}
  return {deps,store,key,env,get}
 }
 function Harness({view,deps}:{view:SyncView;deps:LifecycleDeps}){
