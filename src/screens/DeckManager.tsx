@@ -1,8 +1,10 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react'
 import { customDeckStore, reservedDeckIds, type Deck } from '../data'
-import { deckFromText, fetchDeck, MAX_DECK_BYTES, parseDeck, serializeDeck } from '../data/customDecks'
+import { deckFromText, decodeDeckUtf8, fetchDeck, MAX_DECK_BYTES, parseDeck, serializeDeck } from '../data/customDecks'
 import { useBack } from '../lib/back'
 import { store } from '../store/storage'
+import { withDeckWrite } from '../store/customDeckStore'
+import { useExternalDeckChange } from '../store/useStore'
 import './deckManager.css'
 
 type Source = 'file' | 'url' | 'text'
@@ -10,6 +12,7 @@ const errorMessage = (e: unknown) => e instanceof Error ? e.message : 'Something
 
 export function DeckManager({ onBack }: { onBack: () => void }) {
   const decks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
+  const externalChange = useExternalDeckChange()
   const [source, setSource] = useState<Source>('file')
   const [file, setFile] = useState<File | null>(null)
   const [fileKey, setFileKey] = useState(0)
@@ -34,7 +37,7 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
       if (source === 'file') {
         if (!file) throw new Error('Choose a JSON file.')
         if (file.size > MAX_DECK_BYTES) throw new Error('JSON file exceeds 1 MB.')
-        const raw = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+        const raw = decodeDeckUtf8(new Uint8Array(await file.arrayBuffer()))
         deck = parseDeck(raw, reservedDeckIds)
       } else if (source === 'url') {
         deck = await fetchDeck(url, reservedDeckIds)
@@ -46,9 +49,12 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
         setStatus('Import cancelled.')
         return
       }
-      customDeckStore.save(deck, replacing)
-      if (replacing) store.setSeen(deck.id, [])
-      setStatus((replacing ? 'Updated ' : 'Added ') + deck.title + ' (' + deck.words.length + ' cards).')
+      const statsSaved = await withDeckWrite(() => {
+        customDeckStore.save(deck, replacing)
+        return !replacing || store.setSeen(deck.id, [])
+      })
+      setStatus((replacing ? 'Updated ' : 'Added ') + deck.title + ' (' + deck.words.length + ' cards).' +
+        (statsSaved ? '' : ' Seen-word reset could not be saved.'))
       setFile(null)
       setFileKey(k => k + 1)
       setUrl('')
@@ -63,16 +69,23 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
     }
   }
 
-  function remove(deck: Deck) {
+  async function remove(deck: Deck) {
+    if (busy) return
     if (!window.confirm('Delete "' + deck.title + '" from this device?')) return
     setError('')
     setStatus('')
+    setBusy(true)
     try {
-      customDeckStore.remove(deck.id)
-      store.setSeen(deck.id, [])
-      setStatus('Deleted ' + deck.title + '.')
+      const statsSaved = await withDeckWrite(() => {
+        customDeckStore.remove(deck.id)
+        // A quarantined copy shares its ID with a built-in; never reset built-in stats.
+        return reservedDeckIds.has(deck.id) || store.setSeen(deck.id, [])
+      })
+      setStatus('Deleted ' + deck.title + '.' + (statsSaved ? '' : ' Seen-word reset could not be saved.'))
     } catch (e) {
       setError(errorMessage(e))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -95,6 +108,19 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
         <h1>My decks.</h1>
         <p>Import your own words. Saved on this device, playable offline. Export a copy to keep or share.</p>
         {customDeckStore.error && <p role="alert">{customDeckStore.error}</p>}
+        {externalChange && <p role="alert">Decks changed in another tab. <button className="link mono" disabled={busy} onClick={() => window.location.reload()}>Reload before editing</button>.</p>}
+        {!navigator.locks && <p role="alert">Safe deck writes require an up-to-date HTTPS browser. Export remains available.</p>}
+        {customDeckStore.conflicts.length > 0 && <section aria-label="Decks needing recovery">
+          <h2 className="section-label">Decks needing recovery</h2>
+          {customDeckStore.conflicts.map(deck => <article className="slab tone-paper custom-deck-entry" key={deck.id}>
+            <strong>{deck.title} ({deck.id})</strong>
+            <span>Conflicts with a built-in ID. Export, rename the ID in JSON and reimport.</span>
+            <div className="custom-actions">
+              <button className="slab back tone-paper" disabled={busy} onClick={() => download(deck)}>Export JSON</button>
+              <button className="slab back tone-paper" disabled={busy || externalChange || !navigator.locks} onClick={() => remove(deck)}>Delete local copy</button>
+            </div>
+          </article>)}
+        </section>}
         <section aria-label="Custom decks">
           <h2 className="section-label">Saved decks</h2>
           {decks.length === 0 && <p className="empty mono">No custom decks yet.</p>}
@@ -105,7 +131,7 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
               {deck.blurb && <p>{deck.blurb}</p>}
               <div className="custom-actions">
                 <button className="slab back tone-paper" type="button" disabled={busy} onClick={() => download(deck)}>Export JSON</button>
-                <button className="slab back tone-paper" type="button" disabled={busy} onClick={() => remove(deck)}>Delete</button>
+                <button className="slab back tone-paper" type="button" disabled={busy || externalChange || !navigator.locks} onClick={() => remove(deck)}>Delete</button>
               </div>
             </article>
           ))}
@@ -121,7 +147,7 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
             ))}
           </div>
           <form onSubmit={add} className="custom-deck-form">
-            <fieldset disabled={busy || !!customDeckStore.error}>
+            <fieldset disabled={busy || customDeckStore.blocked || externalChange || !navigator.locks}>
               {source === 'file' && <label>JSON file
                 <input key={fileKey} type="file" accept=".json,application/json" onChange={e => setFile(e.target.files?.[0] ?? null)} />
               </label>}
