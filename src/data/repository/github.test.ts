@@ -65,7 +65,7 @@ describe('commit-pinned GitHub discovery',()=>{
     [dir,{...blob('decks/a.json'),size:undefined}],[dir,blob('decks/a.json',C,1000001)],
     [dir,blob('decks/a.json',C,900000),blob('decks/b.json',C,900000),blob('decks/c.json',C,900000)],
     [dir,...Array.from({length:101},(_,i)=>blob('decks/'+i+'.json'))]
-  ])('rejects malformed or over-budget listing %#',async(entries)=>{
+  ].map(entries=>[entries]))('rejects malformed or over-budget listing %#',async(entries)=>{
     const get=fixture(entries);await expect(discover(config,D,{get,signal:signal()})).rejects.toThrow();expect(get.mock.calls).toHaveLength(2)
   })
   it('rejects oversized API body and oversized entry count',async()=>{
