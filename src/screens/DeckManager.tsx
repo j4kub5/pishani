@@ -51,10 +51,10 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
       }
       const statsSaved = await withDeckWrite(() => {
         customDeckStore.save(deck, replacing)
-        return !replacing || store.setSeen(deck.id, [])
+        return !replacing || store.resetSeenIfCurrent(deck.id)
       })
       setStatus((replacing ? 'Updated ' : 'Added ') + deck.title + ' (' + deck.words.length + ' cards).' +
-        (statsSaved ? '' : ' Seen-word reset could not be saved.'))
+        (statsSaved ? '' : ' Seen-word reset could not be saved (storage changed or unavailable).'))
       setFile(null)
       setFileKey(k => k + 1)
       setUrl('')
@@ -79,9 +79,9 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
       const statsSaved = await withDeckWrite(() => {
         customDeckStore.remove(deck.id)
         // A quarantined copy shares its ID with a built-in; never reset built-in stats.
-        return reservedDeckIds.has(deck.id) || store.setSeen(deck.id, [])
+        return reservedDeckIds.has(deck.id) || store.resetSeenIfCurrent(deck.id)
       })
-      setStatus('Deleted ' + deck.title + '.' + (statsSaved ? '' : ' Seen-word reset could not be saved.'))
+      setStatus('Deleted ' + deck.title + '.' + (statsSaved ? '' : ' Seen-word reset could not be saved (storage changed or unavailable).'))
     } catch (e) {
       setError(errorMessage(e))
     } finally {
