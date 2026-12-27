@@ -22,7 +22,27 @@ Decks are saved in this browser's LocalStorage under a separate versioned key. T
 
 Editing decks requires an up-to-date HTTPS browser supporting Web Locks. All writes use one origin-scoped lock; if another tab changed the collection, reload before editing. Running games retain their original snapshot. When a future upstream deck reserves an existing custom ID, the custom copy appears under **Decks needing recovery**: export it, edit its ID in JSON, reimport, then delete the old local copy if desired. Other decks remain playable. If the existing game statistics store cannot persist a seen-word reset, the manager warns; the deck save itself is unaffected. The manager skips the reset if its persisted stats snapshot is stale. This guard is not an atomic compare-and-swap against ordinary upstream game writers, which do not take the deck lock; general cross-tab stats synchronization remains outside this feature.
 
-Not included in this release: in-place editing and custom words in MIX ([follow-up #3](https://github.com/j4kub5/pishani/issues/3)), quiz authoring, cloud sync or APK distribution.
+Not included in this release: in-place editing and custom words in MIX ([follow-up #3](https://github.com/j4kub5/pishani/issues/3)), quiz authoring, private repositories, cross-device account/statistics sync or APK distribution.
+
+## Subscribe to a GitHub repository
+
+In **My decks → Add / manage decks → Deck repositories**, enter a public GitHub `owner/repo` (or its HTTPS repository URL), branch (default `main`), and directory (default `decks`). For example, put the JSON files described above in:
+
+```text
+decks/
+  history.json
+  geography.json
+  cinema/
+    polish-films.json
+```
+
+Nested regular .json files are discovered recursively. Keep non-deck JSON outside the selected folder. An empty directory field explicitly selects the root. No manifest, token, private repo, backend or write access is required. **Add & sync** saves the source and starts a check; **Sync now** and **Sync all** request manual refresh. Auto-sync runs on open, foreground return or online/return-to-Home events when due (at most once per source per hour since the last attempt), not while the app is closed or during play. Manual checks still respect rate limits, leases and offline status. GitHub's unauthenticated REST rate limit is normally 60 requests/hour per IP; rate-limit errors suspend further checks until the displayed retry time.
+
+Keep the original JSON ID stable when editing or renaming a file. Synced decks are read-only mirrors with source-specific internal game IDs; local decks and other sources can have the same original ID independently. The existing MIX is unchanged. Removed files remain playable with a **Removed from repo** label; a successful later reappearance restores the same identity. Disconnect preserves downloaded copies marked **Disconnected**; these can be exported or individually deleted. Reconnect the same source to restore the subscription. Export produces the original portable JSON without sync metadata or statistics.
+
+Up to 10 active sources, 100 cached repository decks including retained copies, and a separate 2 MB UTF-8 cache including metadata. Each source scan is limited to 100 candidate files and 2 MB aggregate JSON, 1 MB per file, 15 seconds per request and 90 seconds per attempt. A failed, invalid, truncated or inaccessible snapshot never replaces the last good cache. Correct invalid JSON or duplicate IDs and retry. A literal percent-encoded-looking sequence in a path is unsupported. Reload after a cross-tab change; corrupted cache offers raw recovery export rather than automatic overwrite. Back up portable decks before clearing site data. Older app builds ignore the new storage key and temporarily hide repo decks; restoring the newer app recovers them if browser data was not cleared.
+
+Public development fixture: repository `j4kub5/pishani`, branch `feat/custom-decks`, directory `docs/examples/repository-sync` (while that branch exists).
 
 ## Developer smoke test
 
@@ -42,3 +62,5 @@ node scripts/deck-review-smoke.mjs
 ```
 
 Stop the preview and Chromium after the test. Use an unused profile directory each run. The script uses `GITHUB_SHA` when provided, otherwise the immutable public example at commit 625644a. Physical Android motion sensors remain a separate manual check.
+
+Run `node scripts/repo-sync-smoke.mjs` in a **different fresh disposable Chrome profile** against the same preview. It reads the public GitHub fixture using real API/Raw calls, then substitutes controlled response snapshots inside that browser only to test changes, removal and failure. Neither script writes to GitHub. Physical Android sensor/installation acceptance remains separate.
