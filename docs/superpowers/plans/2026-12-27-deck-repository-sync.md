@@ -261,7 +261,7 @@ Each task has RED, minimal implementation, GREEN and scoped commit. When remote 
 - [x] Task 2 — [RED #55](https://github.com/j4kub5/pishani/actions/runs/52131694620): 10 expected behavioral failures, 185 passed at 93be292; [GREEN #56](https://github.com/j4kub5/pishani/actions/runs/52131861967): 195/195, build passed at 30ae79e1b8cb9610a9edfa9db332d386e7165dea.
 - [x] Task 3 — [RED #59](https://github.com/j4kub5/pishani/actions/runs/52132051396): 16 expected failures, 195 passed at 15cdc08 (scaffold rejection also triggered a test-runner unhandled rejection); [GREEN #61](https://github.com/j4kub5/pishani/actions/runs/52132187741): 211/211, build passed at b50f16098681f613a6e3c9c814797cbecdf09ee7. Existing manual URL import tests green.
 - [x] Task 4 — [RED #65](https://github.com/j4kub5/pishani/actions/runs/52132535214): 24 failures / 215 passed at c83fb55; initial GREEN attempt #66 found abort/settled response race (238/239). [GREEN #67](https://github.com/j4kub5/pishani/actions/runs/52132730942): 239/239, build passed at 8dce7b2cc192c611dcb5deb0ec20d25668a1af24.
-- [ ] Task 5 — RED / GREEN / SHA:
+- [x] Task 5 — [RED #70](https://github.com/j4kub5/pishani/actions/runs/52132886686): 6 expected failures, 240 passed at f86e11d; [GREEN #71](https://github.com/j4kub5/pishani/actions/runs/52132986799): 246/246, build passed at ed543c7ebed2cb7eb3e6dc63c9e7f7cf9c68966c. Gate A green.
 - [ ] Task 6 — RED / GREEN / SHA:
 - [ ] Task 7 — RED / GREEN / SHA:
 - [ ] Task 8 — RED / GREEN / SHA:
