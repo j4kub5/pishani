@@ -2,7 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { customDeckStore, playableCustomDeck } from '../data'
-import { store } from '../store/storage'
+import { store, createStore, STORAGE_NAME } from '../store/storage'
 import { App } from '../App'
 import { DeckManager } from './DeckManager'
 import { Home } from './Home'
@@ -104,6 +104,26 @@ describe('Deck Manager UI', () => {
     confirm.mockReturnValue(true)
     await click(button('Delete'))
     expect(customDeckStore.get()).toEqual([])
+  })
+
+  it('preserves newer unrelated stats when deleting a custom deck from a stale tab', async () => {
+    customDeckStore.save(deck)
+    store.setSeen(deck.id, ['Łódź'])
+    const otherTab = createStore(localStorage)
+    otherTab.recordRound({ deckId: 'actions', mode: 'swipe', seconds: 60, score: 7, shown: 7, at: 42 }, [])
+    otherTab.updateSettings({ seconds: 90 })
+    const before = localStorage.getItem(STORAGE_NAME)
+    try {
+      await render(<DeckManager onBack={() => {}} />)
+      vi.stubGlobal('confirm', () => true)
+      await click(button('Delete'))
+      expect(customDeckStore.get()).toEqual([])
+      expect(localStorage.getItem(STORAGE_NAME)).toBe(before)
+      expect(host.querySelector('[role=status]')?.textContent).toContain('Seen-word reset could not be saved')
+    } finally {
+      // Restore this test's storage baseline without relying on the other tab.
+      store.updateSettings(originalSettings)
+    }
   })
   it('exports JSON containing the original Unicode words', async () => {
     customDeckStore.save(deck)
