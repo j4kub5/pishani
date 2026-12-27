@@ -87,7 +87,7 @@ try {
   await openManager(a)
   await a.js('window.__exported=null;const create=URL.createObjectURL;URL.createObjectURL=b=>{window.__exported=b;return create.call(URL,b)};HTMLAnchorElement.prototype.click=function(){}')
   await a.js('document.querySelector(".repo-entry button").click()')
-  const exported=await a.js('JSON.parse(await window.__exported.text())')
+  const exported=await a.js('(async()=>JSON.parse(await window.__exported.text()))()')
   assert.ok([history.id,geo.id].includes(exported.id));assert.ok(!Object.hasOwn(exported,'gameId'))
   await a.click('← Decks');await a.wait(home,'offline home')
   await a.metrics(640,320);await clickRepo(a,'Geografia Polski')
