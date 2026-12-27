@@ -23,13 +23,8 @@ it('falls back to breaking a long custom word when the minimum font size does no
   }
   const realComputed = window.getComputedStyle.bind(window)
   vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
-    const style = realComputed(el, pseudo)
-    if (el.classList.contains('fit')) {
-      for (const name of ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom']) {
-        Object.defineProperty(style, name, { configurable: true, value: '0px' })
-      }
-    }
-    return style
+    if (el.classList.contains('fit')) return { paddingLeft: '0px', paddingRight: '0px', paddingTop: '0px', paddingBottom: '0px' } as CSSStyleDeclaration
+    return realComputed(el, pseudo)
   })
   ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   try {
