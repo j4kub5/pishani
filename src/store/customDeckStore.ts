@@ -48,9 +48,14 @@ export function createCustomDeckStore(backing: Backing | null, reserved: Readonl
     fatal = 'Custom deck storage is unavailable or damaged. Existing data has not been overwritten.'
   }
 
+  function hasExternalChange() {
+    try { return !!backing && backing.getItem(CUSTOM_DECKS_KEY) !== snapshot }
+    catch { return true }
+  }
+
   function commit(next: Deck[]) {
     if (fatal || !backing) throw new Error(fatal ?? 'Local storage is unavailable.')
-    if (backing.getItem(CUSTOM_DECKS_KEY) !== snapshot) throw new Error('Decks changed in another tab. Reload before making changes.')
+    if (hasExternalChange()) throw new Error('Decks changed in another tab. Reload before making changes.')
     if (next.length > MAX_DECKS) throw new Error('Maximum 100 custom decks.')
     const raw = JSON.stringify(next)
     if (new TextEncoder().encode(raw).length > MAX_TOTAL_BYTES) throw new Error('Custom deck storage exceeds 2 MB.')
@@ -62,6 +67,7 @@ export function createCustomDeckStore(backing: Backing | null, reserved: Readonl
 
   return {
     get: () => decks,
+    hasExternalChange,
     get conflicts() { return conflicts },
     get blocked() { return !!fatal },
     get error() { return fatal ?? (conflicts.length ? 'Some deck IDs now belong to built-in decks. Export the conflicting decks, change their IDs and import them again.' : null) },
