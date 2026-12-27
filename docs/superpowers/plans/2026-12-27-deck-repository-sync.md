@@ -266,7 +266,7 @@ Each task has RED, minimal implementation, GREEN and scoped commit. When remote 
 - [x] Task 7 — [RED #78](https://github.com/j4kub5/pishani/actions/runs/52133566983): 3 expected failures, 258 passed at 1a0f678; [GREEN #81](https://github.com/j4kub5/pishani/actions/runs/52133664573): 261/261, build passed at 4f4867325c24040081bea946d0540a97d9365836.
 - [x] Task 8 — initial RED #84 revealed TSX generic syntax error; [behavioral RED #85](https://github.com/j4kub5/pishani/actions/runs/52133952181): 4 expected failures, 261 passed at 943c168; [GREEN #89](https://github.com/j4kub5/pishani/actions/runs/52134097138): 265/265, build passed at 67b112c34af57ea9a2e9d0b7c557a08d8ad0f065. Gate B green.
 - [x] Task 9 — [RED #92](https://github.com/j4kub5/pishani/actions/runs/52134385005): 8 expected failures, 265 passed at 80766f5; first GREEN #97 271/273 (fieldset disabled did not reflect on button.disabled), fixed explicit disabled; [GREEN #98](https://github.com/j4kub5/pishani/actions/runs/52134699525): 273/273, build passed at 4694e56c1fd80e9252175b943d30526f3a5a210b.
-- [ ] Task 10 — RED / GREEN / SHA:
+- [x] Task 10 — [RED #100](https://github.com/j4kub5/pishani/actions/runs/52135167180): 4 expected behavioral failures, 273 passed at 6171bd0; [GREEN #102](https://github.com/j4kub5/pishani/actions/runs/52135277656): 277/277, build passed at 7ec0b18df54dc1f44a3c10ed7121facea798644a. Gate C green.
 - [ ] Task 11 — final CI / review / SHA:
 - [ ] Manual acceptance and explicit merge decision.
 
@@ -287,3 +287,5 @@ Task 7 ruling: enforce internal namespace on manual store save rather than porta
 Task 8 ruling: expose a stable suspend() method on app coordinator and call it synchronously on navigation and setup open; effect restores gate after transition. No periodic timer or OS background job. Tests use injected visible/online/lock gates and real React.
 
 Task 9 ruling: shared portable download helper extracted to src/ui/downloadDeck.ts; repo manager appended after local import form, preserving existing controls and tests. Explicit Add & sync button disabled in addition to fieldset for reliable disabled semantics. A one-shot timer updates rate-limit UI at expiry; no background network polling.
+
+Task 10 ruling: retain the local add/manage card and its index sequence; append repository groups inside My decks, with visible and accessible provenance/status. All three cache states tested as playable word decks; conflicts excluded. Physical fit and full round persistence are checked in Task 11.
