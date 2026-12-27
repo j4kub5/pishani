@@ -1,0 +1,133 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { customDeckStore, playableCustomDeck } from '../data'
+import { store } from '../store/storage'
+import { App } from '../App'
+import { DeckManager } from './DeckManager'
+import { Home } from './Home'
+import { SetupSheet } from './SetupSheet'
+
+const deck = { id: 'review-ui-test', title: 'Polskie filmy', tag: 'PL', blurb: '', words: ['Łódź', 'Żółć'] }
+let host: HTMLDivElement
+let root: Root
+let originalLocks: PropertyDescriptor | undefined
+const originalSettings = store.get().settings
+
+function button(text: string, scope: ParentNode = host) {
+  const match = [...scope.querySelectorAll('button')].find(b => b.textContent?.trim() === text)
+  if (!match) throw new Error('Missing button: ' + text)
+  return match
+}
+async function click(element: HTMLElement) { await act(async () => { element.click() }) }
+async function render(node: React.ReactNode) { await act(async () => root.render(node)) }
+async function submit() {
+  await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+}
+async function input(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value)
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+beforeEach(() => {
+  ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks')
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: {
+    request: async (_name: string, callback: () => unknown) => callback(),
+  } })
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  for (const d of customDeckStore.get()) customDeckStore.remove(d.id)
+  store.updateSettings(originalSettings)
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  if (originalLocks) Object.defineProperty(navigator, 'locks', originalLocks)
+  else Reflect.deleteProperty(navigator, 'locks')
+})
+
+describe('Deck Manager UI', () => {
+  it('shows the word count on the regular custom slab and opens the manager', async () => {
+    customDeckStore.save(deck)
+    await render(<App />)
+    const shelf = host.querySelector('section[aria-label="My decks"]')!
+    expect(shelf.textContent).toContain('2 cards')
+    const manage = [...shelf.querySelectorAll('button')].find(b => b.textContent?.includes('Add / manage decks'))!
+    await click(manage)
+    expect(host.querySelector('h1')?.textContent).toBe('My decks.')
+    await click(button('← Decks'))
+    expect(host.querySelector('section[aria-label="My decks"]')).not.toBeNull()
+  })
+  it('creates a deck from pasted text', async () => {
+    await render(<DeckManager onBack={() => {}} />)
+    await click(button('Text'))
+    await input(host.querySelector('input')!, 'Polska')
+    await input(host.querySelector('textarea')!, 'Łódź\nŻółć\nŁódź')
+    await submit()
+    expect(customDeckStore.get()[0]?.title).toBe('Polska')
+    expect(customDeckStore.get()[0]?.words).toEqual(['Łódź', 'Żółć'])
+  })
+  it('imports a real File and preserves the original when replacement is cancelled', async () => {
+    customDeckStore.save(deck)
+    await render(<DeckManager onBack={() => {}} />)
+    const file = new File([JSON.stringify({ ...deck, title: 'New' })], 'deck.json', { type: 'application/json' })
+    const picker = host.querySelector('input[type=file]')!
+    Object.defineProperty(picker, 'files', { configurable: true, value: [file] })
+    await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await submit()
+    expect(customDeckStore.get()).toEqual([deck])
+    expect(host.querySelector('[role=status]')?.textContent).toContain('cancelled')
+    confirm.mockReturnValue(true)
+    await submit()
+    expect(customDeckStore.get()[0]?.title).toBe('New')
+  })
+  it('imports a JSON URL and does not delete without confirmation', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(deck)))
+    await render(<DeckManager onBack={() => {}} />)
+    await click(button('URL'))
+    await input(host.querySelector('input[type=url]')!, 'https://example.com/deck.json')
+    await submit()
+    expect(customDeckStore.get()).toEqual([deck])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await click(button('Delete'))
+    expect(customDeckStore.get()).toEqual([deck])
+    confirm.mockReturnValue(true)
+    await click(button('Delete'))
+    expect(customDeckStore.get()).toEqual([])
+  })
+  it('exports JSON containing the original Unicode words', async () => {
+    customDeckStore.save(deck)
+    await render(<DeckManager onBack={() => {}} />)
+    let blob: Blob | undefined
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(value => { blob = value as Blob; return 'blob:test' })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await click(button('Export JSON'))
+    expect(JSON.parse(await blob!.text())).toEqual(deck)
+  })
+  it('falls back to a word mode when saved preference is quiz', async () => {
+    store.updateSettings({ mode: 'quiz', setupSeen: true })
+    const start = vi.fn()
+    await render(<SetupSheet deck={playableCustomDeck(deck)} label="01" onClose={() => {}} onStart={start} />)
+    expect(host.textContent).not.toContain('Start quiz')
+    await click(button('Start →'))
+    expect(start.mock.calls[0]?.[0].mode).toMatch(/^(tilt|swipe)$/)
+    expect(start.mock.calls[0]?.[0].deckId).toBe(deck.id)
+  })
+  it('shows a long custom title and tag without changing built-in labels', async () => {
+    customDeckStore.save({ ...deck, title: 'A'.repeat(100), tag: 'B'.repeat(60) })
+    await render(<Home onStart={() => {}} onSettings={() => {}} onManageDecks={() => {}} />)
+    const shelf = host.querySelector('section[aria-label="My decks"]')!
+    const slab = shelf.querySelector('button')!
+    expect(slab.textContent).toContain('A'.repeat(100))
+    expect(slab.textContent).toContain('B'.repeat(60))
+    expect(slab.textContent).toContain('2 cards')
+  })
+})
