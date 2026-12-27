@@ -1,4 +1,6 @@
 import type { Deck } from './types'
+import type { Entry } from './repository/types'
+import { createRepoDeckStore } from '../store/repoDeckStore'
 import { browserStorage, createCustomDeckStore } from '../store/customDeckStore'
 import { moviesIndian } from './decks/moviesIndian'
 import { moviesIntl } from './decks/moviesIntl'
@@ -179,7 +181,15 @@ export const QUIZ_ONLY: PlayableDeck[] = [
 export const SECTIONS: PlayableDeck[] = DECKS.flatMap((d) => d.sections ?? [])
 
 export const reservedDeckIds = new Set([...DECKS, ...SECTIONS, ...QUIZ_ONLY, MIX].map(d => d.id))
-export const customDeckStore = createCustomDeckStore(browserStorage(), reservedDeckIds)
+export const customDeckStore = createCustomDeckStore(browserStorage(), reservedDeckIds, () => repoDeckStore.hasExternalChange())
+export const repoDeckStore = createRepoDeckStore(browserStorage(), {
+  reserved: reservedDeckIds,
+  localIds: () => new Set(customDeckStore.get().map(d => d.id)),
+  localStale: customDeckStore.hasExternalChange,
+})
+export function playableRepoDeck(entry: Entry): PlayableDeck {
+  return { ...entry.deck, id: entry.gameId, tone: 'paper' }
+}
 export function playableCustomDeck(deck: Deck): PlayableDeck {
   return { ...deck, tone: 'paper' }
 }
@@ -189,7 +199,9 @@ export function deckById(id: string): PlayableDeck | undefined {
   const builtIn = DECKS.find((d) => d.id === id) ?? SECTIONS.find((d) => d.id === id) ?? QUIZ_ONLY.find((d) => d.id === id)
   if (builtIn) return builtIn
   const custom = customDeckStore.get().find(d => d.id === id)
-  return custom && playableCustomDeck(custom)
+  if (custom) return playableCustomDeck(custom)
+  const remote = repoDeckStore.playable().find(e => e.gameId === id)
+  return remote && playableRepoDeck(remote)
 }
 
 /** The collection a section belongs to (or the deck itself). */
