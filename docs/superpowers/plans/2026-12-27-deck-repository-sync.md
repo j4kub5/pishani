@@ -262,7 +262,7 @@ Each task has RED, minimal implementation, GREEN and scoped commit. When remote 
 - [x] Task 3 — [RED #59](https://github.com/j4kub5/pishani/actions/runs/52132051396): 16 expected failures, 195 passed at 15cdc08 (scaffold rejection also triggered a test-runner unhandled rejection); [GREEN #61](https://github.com/j4kub5/pishani/actions/runs/52132187741): 211/211, build passed at b50f16098681f613a6e3c9c814797cbecdf09ee7. Existing manual URL import tests green.
 - [x] Task 4 — [RED #65](https://github.com/j4kub5/pishani/actions/runs/52132535214): 24 failures / 215 passed at c83fb55; initial GREEN attempt #66 found abort/settled response race (238/239). [GREEN #67](https://github.com/j4kub5/pishani/actions/runs/52132730942): 239/239, build passed at 8dce7b2cc192c611dcb5deb0ec20d25668a1af24.
 - [x] Task 5 — [RED #70](https://github.com/j4kub5/pishani/actions/runs/52132886686): 6 expected failures, 240 passed at f86e11d; [GREEN #71](https://github.com/j4kub5/pishani/actions/runs/52132986799): 246/246, build passed at ed543c7ebed2cb7eb3e6dc63c9e7f7cf9c68966c. Gate A green.
-- [ ] Task 6 — RED / GREEN / SHA:
+- [x] Task 6 — [RED #75](https://github.com/j4kub5/pishani/actions/runs/52133247960): 11 expected failures, 246 passed at 91e5aa3; [GREEN #76](https://github.com/j4kub5/pishani/actions/runs/52133375319): 257/257, build passed at c46642e6c8157020f872947a601e73bdfbeafee6.
 - [ ] Task 7 — RED / GREEN / SHA:
 - [ ] Task 8 — RED / GREEN / SHA:
 - [ ] Task 9 — RED / GREEN / SHA:
@@ -279,3 +279,5 @@ Task 2 ruling: synchronous commit validates structure and uniqueness; crypto ide
 Task 3 ruling: generic HTTP client races both fetch and stream reads against cancellation; existing fetchDeck adapts size errors to its established 1 MB wording. Budget is consumed even by a rejected oversized stream, and is attempt-local. No new dependencies.
 
 Task 4 ruling: force a complete scan after a failure even when branch commit equals previous success; preserve successful commit separately for directory removal semantics. Abort/settled response race reproduced by integration test and fixed at HTTP boundary, with full suite green. Tree paths with literal percent-encoded-looking sequences rejected conservatively; such repo filenames are unsupported. Corrected table-driven fixture wrapping before RED #65.
+
+Task 6 ruling: expose stable coordinator getStatus() (busy, key, failure) for transient errors; no extra persistence for UI state. Cancellation releases own lease when possible; stale/failed writes retain lease until expiration. Known backoff remains conservative during clock rollback.
