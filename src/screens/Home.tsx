@@ -1,13 +1,16 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { RoundSpec } from '../App'
-import { DECKS, MIX, QUIZ_ONLY, customDeckStore, playableCustomDeck, type PlayableDeck } from '../data'
+import { DECKS, MIX, QUIZ_ONLY, customDeckStore, repoDeckStore, playableCustomDeck, playableRepoDeck, type PlayableDeck } from '../data'
 import { exitApp, useBack } from '../lib/back'
 import { canTilt } from '../lib/platform'
 import { store } from '../store/storage'
-import { useExternalDeckChange, useSave } from '../store/useStore'
+import { useExternalDeckChange, useSave, useRepoDecks } from '../store/useStore'
 import { DeckArt } from '../ui/DeckArt'
 import { GearIcon, ThemeIcon } from '../ui/Icons'
 import { SetupSheet } from './SetupSheet'
+import { RepoDeckStatus } from '../ui/RepoDeckStatus'
+import type { Entry } from '../data/repository/types'
+import './repositoryManager.css'
 
 // Index numbers stay as a Swiss grid device, but never as "02/17" or a card
 // count — totals make the content feel finite.
@@ -42,6 +45,13 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
   const save = useSave()
   const externalChange = useExternalDeckChange()
   const customDecks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
+  useRepoDecks()
+  const groups = new Map<string, {entry: Entry; index: number}[]>()
+  repoDeckStore.playable().forEach((entry, i) => {
+    const group = groups.get(entry.sourceKey) ?? []
+    group.push({entry, index: DECKS.length + QUIZ_ONLY.length + 2 + customDecks.length + i})
+    groups.set(entry.sourceKey, group)
+  })
   const [picked, setPicked] = useState<{ deck: PlayableDeck; index: number } | null>(null)
   const pick = (value: { deck: PlayableDeck; index: number }) => { onSetupOpenChange?.(true); setPicked(value) }
   const closeSetup = () => { onSetupOpenChange?.(false); setPicked(null) }
@@ -96,9 +106,24 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
             ))}
             <button className="slab deck tone-paper" onClick={onManageDecks}>
               <span className="deck-title">+ Add / manage decks</span>
-              <span className="deck-tag">File · URL · Text</span>
+              <span className="deck-tag">File · URL · Text · GitHub</span>
             </button>
           </div>
+          {[...groups].map(([key, group]) => {
+            const {owner, repo, branch, directory} = group[0].entry.config
+            const title = `GitHub · ${owner}/${repo} · ${branch}${directory ? ' / ' + directory : ''}`
+            return (
+              <section className="repo-shelf" key={key} aria-label={title}>
+                <h3 className="section-label">{title}</h3>
+                <div className="decks">
+                  {group.map(({entry, index}) => (
+                    <DeckSlab key={entry.gameId} deck={playableRepoDeck(entry)} index={index}
+                      best={save.best[entry.gameId]} onPick={pick} custom repoEntry={entry} />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
         </section>
 
         <div className="decks mix-row" style={{ '--i': 1 } as React.CSSProperties}>
@@ -187,12 +212,14 @@ function DeckSlab({
   best,
   onPick,
   custom = false,
+  repoEntry,
 }: {
   deck: PlayableDeck
   index: number
   best: number | undefined
   onPick: (p: { deck: PlayableDeck; index: number }) => void
   custom?: boolean
+  repoEntry?: Entry
 }) {
   const isMix = deck.id === MIX.id
   const isCollection = !!deck.sections?.length
@@ -201,7 +228,7 @@ function DeckSlab({
     <button
       className={`slab deck ${isMix ? 'mix tone-red' : `tone-${deck.tone}`} ${isWide ? 'wide' : ''} ${custom ? 'custom-deck-slab' : ''}`}
       onClick={() => onPick({ deck, index })}
-      aria-label={`${deck.title}, ${deck.tag}`}
+      aria-label={`${deck.title}, ${deck.tag}${repoEntry ? `, GitHub ${repoEntry.config.owner}/${repoEntry.config.repo}${repoEntry.status === "missing" ? ", Removed from repo" : repoEntry.status === "disconnected" ? ", Disconnected" : ""}` : ""}`}
     >
       {isMix ? (
         <>
@@ -253,6 +280,7 @@ function DeckSlab({
           <span>
             <span className="deck-title">{deck.title}</span>
             <span className="deck-tag">{deck.tag}{custom && (deck.tag ? ' · ' : '') + deck.words.length + ' cards'}</span>
+            {repoEntry && <RepoDeckStatus entry={repoEntry} />}
           </span>
         </>
       )}
