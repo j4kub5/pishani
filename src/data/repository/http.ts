@@ -41,6 +41,7 @@ export async function requestUtf8(url:string,options:RequestOptions):Promise<{te
   })
   // Race both fetch and stream reads against abort; transports which ignore
   // the signal cannot keep a request or its reader indefinitely in flight.
+  const checkAbort=()=>{if(controller.signal.aborted||signal?.aborted)reject(expired?'timeout':'cancelled',expired?'Download timed out.':'Download cancelled.')}
   const race=<T>(p:Promise<T>):Promise<T>=>Promise.race([p,aborted])
   let response:Response|undefined,reader:ReadableStreamDefaultReader<Uint8Array>|undefined
   const limit=Math.min(maxBytes,budget?.remaining??maxBytes)
@@ -48,6 +49,7 @@ export async function requestUtf8(url:string,options:RequestOptions):Promise<{te
     const received=get(address.href,{method:'GET',credentials:'omit',redirect:'error',cache,signal:controller.signal})
     void received.then(r=>{if(controller.signal.aborted)cancelBody(r.body)},()=>{})
     response=await race(received)
+    checkAbort()
     if(!response.ok){
       const retryNotBefore=rateLimitUntil(response.status,response.headers,Date.now())
       if(retryNotBefore!==null)throw new RepoRequestError({kind:'rate-limit',message:'GitHub rate limit reached (HTTP '+response.status+').',retryNotBefore})
@@ -61,6 +63,7 @@ export async function requestUtf8(url:string,options:RequestOptions):Promise<{te
     let text='',bytes=0
     while(true){
       const {done,value}=await race(reader.read())
+      checkAbort()
       if(done)break
       bytes+=value.byteLength
       if(budget)budget.remaining-=value.byteLength
@@ -68,6 +71,7 @@ export async function requestUtf8(url:string,options:RequestOptions):Promise<{te
       try{text+=decoder.decode(value,{stream:true})}catch{reject('invalid','Invalid UTF-8 encoding.')}
     }
     try{text+=decoder.decode()}catch{reject('invalid','Invalid UTF-8 encoding.')}
+    checkAbort()
     return {text,bytes}
   }catch(e){
     if(controller.signal.aborted)reject(expired?'timeout':'cancelled',expired?'Download timed out.':'Download cancelled.')
