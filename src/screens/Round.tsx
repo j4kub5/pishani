@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RoundSpec } from '../App'
-import { deckById } from '../data'
+import { deckById, reservedDeckIds } from '../data'
 import { answer, currentWord, score, startRound, type Answer, type RoundState } from '../game/round'
 import { buildQueue } from '../game/shuffle'
 import { classifySwipe } from '../game/swipe'
@@ -35,6 +35,7 @@ export function Round({
   onDone: (answers: Answer[], isBest: boolean) => void
 }) {
   const deck = deckById(spec.deckId)!
+  const custom = !reservedDeckIds.has(deck.id)
   const settings = store.get().settings
 
   const [round, setRound] = useState<RoundState>(() =>
@@ -245,7 +246,7 @@ export function Round({
   if (phase === 'ready') {
     const tilt = spec.mode === 'tilt' && sensor !== 'missing'
     return (
-      <div className="stage tone-concrete" onClick={beginCountdown}>
+      <div className={`stage tone-concrete${custom ? " custom-deck-stage" : ""}`} onClick={beginCountdown}>
         <div className="stage-bar mono">
           {quitButton}
           <span>
@@ -307,7 +308,7 @@ export function Round({
 
   return (
     <div
-      className="stage play tone-paper"
+      className={`stage play tone-paper${custom ? " custom-deck-stage" : ""}`}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={() => (drag.current = null)}
@@ -333,7 +334,7 @@ export function Round({
             <span>↓ correct</span>
           </div>
         )}
-        {word && <FitText text={word} />}
+        {word && <FitText text={word} wrapLongWords={custom} />}
       </div>
 
       {showManual && (
