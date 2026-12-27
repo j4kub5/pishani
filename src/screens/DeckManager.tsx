@@ -1,17 +1,19 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react'
 import { customDeckStore, reservedDeckIds, type Deck } from '../data'
-import { deckFromText, decodeDeckUtf8, fetchDeck, MAX_DECK_BYTES, parseDeck, serializeDeck } from '../data/customDecks'
+import { deckFromText, decodeDeckUtf8, fetchDeck, MAX_DECK_BYTES, parseDeck } from '../data/customDecks'
 import { useBack } from '../lib/back'
 import { store } from '../store/storage'
 import { withDeckWrite } from '../store/customDeckStore'
 import { useExternalDeckChange } from '../store/useStore'
 import './deckManager.css'
 import type { RepoSync } from '../store/repoSync'
+import { RepositoryManager } from './RepositoryManager'
+import { downloadDeck as download } from '../ui/downloadDeck'
 
 type Source = 'file' | 'url' | 'text'
 const errorMessage = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong.'
 
-export function DeckManager({ onBack }: { onBack: () => void; repositorySync?: RepoSync }) {
+export function DeckManager({ onBack, repositorySync }: { onBack: () => void; repositorySync?: RepoSync }) {
   const decks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
   const externalChange = useExternalDeckChange()
   const [source, setSource] = useState<Source>('file')
@@ -90,17 +92,6 @@ export function DeckManager({ onBack }: { onBack: () => void; repositorySync?: R
     }
   }
 
-  function download(deck: Deck) {
-    const blob = new Blob([serializeDeck(deck)], { type: 'application/json;charset=utf-8' })
-    const href = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = href
-    link.download = deck.id + '.json'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(href), 1000)
-  }
 
   return (
     <div className="screen">
@@ -170,6 +161,7 @@ export function DeckManager({ onBack }: { onBack: () => void; repositorySync?: R
           {error && <p role="alert">{error}</p>}
           {status && <p role="status">{status}</p>}
         </section>
+        {repositorySync&&<RepositoryManager sync={repositorySync} externalChange={externalChange}/>}
       </main>
     </div>
   )
