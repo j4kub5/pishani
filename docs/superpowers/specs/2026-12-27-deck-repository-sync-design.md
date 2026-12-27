@@ -1,8 +1,8 @@
 # Deck Repository Sync — design specification (0.8.0)
 
-Status: draft for user approval; not implementation authorization.
+Status: approved by user; implemented on feat/custom-decks, PR #2. Technical CI green; physical Android acceptance and explicit merge/deploy decision pending.
 Date: 2026-12-27. Target: feat/custom-decks, existing draft PR #2. Baseline: 5217b8d6ffb60dc33cffaf1bef1228f7988bbdc3.
-User-approved decisions: DS-01–DS-10; approach A (GitHub REST API discovery); retain and mark removed remote decks; extend 0.8.0 in PR #2. Public repositories only, no credentials, backend, new dependencies, APK build, or automatic deployment. All further defaults below are proposed design decisions for approval.
+User-approved decisions: DS-01–DS-10; approach A (GitHub REST API discovery); retain and mark removed remote decks; extend 0.8.0 in PR #2. Public repositories only, no credentials, backend, new dependencies, APK build, or automatic deployment. All defaults below were approved with the implementation plan.
 
 ## 1. Intent and scope
 
@@ -106,8 +106,8 @@ TDD RED/GREEN for all behavior; no new npm dependency. Test pure parser/URL cons
 
 Existing 135-test suite + all new tests must pass, npm run build, browser smoke and review. Preserve prior T0–T5 results as historical evidence (not substitute for testing new code); T6 partially complete (last four pending) and T7 not yet confirmed. Do not merge PR #2, deploy, or create a repository for the user without explicit direction. Keep 0.8.0 version. Update documentation with directory example, limits, error policies and local backup/rollback caveat. Independent review if available; otherwise disclose self-review. 
 
-## 8. Design decisions to confirm
+## 8. Approved design decisions
 
 Approved already: API discovery, multi-source DS-01–10, retain/mark missing, 0.8.0 PR #2.
-Proposed defaults: dedicated decks/ recursive directory, main branch editable, 10 sources and separate 100-deck/2 MB remote budget; strict per-source atomic validation; stable namespaced IDs and read-only mirrors; disconnect retains copies (deletable when detached); automatic foreground triggers hourly and manual sync respecting quota; separate persistent store without migration of v1; public repos only.
+Approved defaults: dedicated decks/ recursive directory, main branch editable, 10 sources and separate 100-deck/2 MB remote budget; strict per-source atomic validation; stable namespaced IDs and read-only mirrors; disconnect retains copies (deletable when detached); automatic foreground triggers hourly and manual sync respecting quota; separate persistent store without migration of v1; public repos only.
 Builder discretion: exact component/function names, styling consistent with existing slabs, internal helpers and test file organization. No additional behavior outside this specification without a recorded decision.
