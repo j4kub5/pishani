@@ -115,7 +115,7 @@ export function DeckManager({ onBack }: { onBack: () => void }) {
           <div className="seg" role="group" aria-label="Import source">
             {(['file', 'url', 'text'] as const).map(option => (
               <button key={option} type="button" aria-pressed={source === option} disabled={busy}
-                onClick={() => { setSource(option); setFile(null); setStatus(''); setError('') }}>
+                onClick={() => { if (source !== option) { setSource(option); setFile(null); setStatus(''); setError('') } }}>
                 {option === 'url' ? 'URL' : option === 'file' ? 'File' : 'Text'}
               </button>
             ))}
