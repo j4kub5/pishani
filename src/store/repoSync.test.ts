@@ -2,7 +2,6 @@ import {describe,it,expect,vi} from 'vitest'
 import {createRepoSync,HOUR,LEASE,DEADLINE} from './repoSync'
 import {createRepoDeckStore,REPO_DECKS_KEY} from './repoDeckStore'
 import {parseSource,sourceKey} from '../data/repository/identity'
-import type {SourceConfig} from '../data/repository/types'
 const A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40)
 const json=(v:unknown)=>new Response(JSON.stringify(v))
 const deck={id:'pl',title:'Polska',tag:'',blurb:'',words:['Łódź']}
@@ -101,8 +100,13 @@ describe('repository sync coordinator',()=>{
     h.safe.value=false;d.resolve(success('https://example.com/branches/main'))
     expect(await work).toBe('cancelled');expect(h.store.get().entries).toEqual(old);expect(h.store.get().sources[0].lease).toBeNull()
   })
-  it('cancels whole attempt at 90 seconds',async()=>{
-    const h=await harness();h.get.mockImplementationOnce(()=>new Promise<Response>(()=>{}))
+  it('cancels whole attempt at 90 seconds across individually timely requests',async()=>{
+    const h=await harness();h.get.mockImplementation(async u=>{
+      await new Promise(r=>setTimeout(r,14000))
+      if(String(u).includes('/git/trees/'))return json({sha:B,truncated:false,tree:[{path:'decks',mode:'040000',type:'tree',sha:B},...Array.from({length:8},(_,i)=>({path:'decks/'+i+'.json',mode:'100644',type:'blob',sha:C,size:100}))]})
+      if(String(u).includes('raw.githubusercontent'))return json({...deck,id:'deck-'+String(u).split('/').pop()!.replace('.json','')})
+      return success(u)
+    })
     vi.useFakeTimers()
     try{
       const work=h.sync.syncOne(h.a.k,true)
