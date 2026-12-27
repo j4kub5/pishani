@@ -260,7 +260,7 @@ Each task has RED, minimal implementation, GREEN and scoped commit. When remote 
 - [x] Task 1 — [RED #51](https://github.com/j4kub5/pishani/actions/runs/52130725779): 4 behavioral failures, 181 passed, at 20fa305; [GREEN #52](https://github.com/j4kub5/pishani/actions/runs/52130821005): 185/185, build passed at 180a3cb88f40215d9493a45d4d31d4a41afb211b.
 - [x] Task 2 — [RED #55](https://github.com/j4kub5/pishani/actions/runs/52131694620): 10 expected behavioral failures, 185 passed at 93be292; [GREEN #56](https://github.com/j4kub5/pishani/actions/runs/52131861967): 195/195, build passed at 30ae79e1b8cb9610a9edfa9db332d386e7165dea.
 - [x] Task 3 — [RED #59](https://github.com/j4kub5/pishani/actions/runs/52132051396): 16 expected failures, 195 passed at 15cdc08 (scaffold rejection also triggered a test-runner unhandled rejection); [GREEN #61](https://github.com/j4kub5/pishani/actions/runs/52132187741): 211/211, build passed at b50f16098681f613a6e3c9c814797cbecdf09ee7. Existing manual URL import tests green.
-- [ ] Task 4 — RED / GREEN / SHA:
+- [x] Task 4 — [RED #65](https://github.com/j4kub5/pishani/actions/runs/52132535214): 24 failures / 215 passed at c83fb55; initial GREEN attempt #66 found abort/settled response race (238/239). [GREEN #67](https://github.com/j4kub5/pishani/actions/runs/52132730942): 239/239, build passed at 8dce7b2cc192c611dcb5deb0ec20d25668a1af24.
 - [ ] Task 5 — RED / GREEN / SHA:
 - [ ] Task 6 — RED / GREEN / SHA:
 - [ ] Task 7 — RED / GREEN / SHA:
@@ -277,3 +277,5 @@ Execution preflight: local container has no checkout and GitHub DNS unavailable;
 Task 2 ruling: synchronous commit validates structure and uniqueness; crypto identity validation occurs on initialization, and the trusted network/add pipeline computes IDs before entering the lock. Risk: a future internal caller bypassing identity helpers could persist an invalid ID that is quarantined as corrupt on restart; coordinator and UI must use those helpers. Namespace and combined local stale guard wiring deferred to T7 per plan. No runtime integration yet.
 
 Task 3 ruling: generic HTTP client races both fetch and stream reads against cancellation; existing fetchDeck adapts size errors to its established 1 MB wording. Budget is consumed even by a rejected oversized stream, and is attempt-local. No new dependencies.
+
+Task 4 ruling: force a complete scan after a failure even when branch commit equals previous success; preserve successful commit separately for directory removal semantics. Abort/settled response race reproduced by integration test and fixed at HTTP boundary, with full suite green. Tree paths with literal percent-encoded-looking sequences rejected conservatively; such repo filenames are unsupported. Corrected table-driven fixture wrapping before RED #65.
