@@ -6,7 +6,9 @@ Pishani is a Heads Up–style party game with desi and global decks. Put the pho
 
 It works **fully offline** as a PWA or an Android APK, fits every screen from 320px phones to tablets, and uses a "Montgomery brutalist" UI.
 
-**[▶ Play in the browser](https://saqlainap.github.io/pishani/)** · **[⬇ Download the APK](https://github.com/SAQLAINAP/pishani/releases/latest/download/pishani.apk)**
+**[▶ Play this fork (web/PWA)](https://j4kub5.github.io/pishani/)**
+
+Upstream: [Original web game](https://saqlainap.github.io/pishani/) · [Original APK](https://github.com/SAQLAINAP/pishani/releases/latest/download/pishani.apk)
 
 <p>
   <img src="docs/screenshots/01-home.webp" width="260" alt="Home: deck grid">
