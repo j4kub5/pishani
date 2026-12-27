@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { normalizeDeck, parseDeck, deckFromText, serializeDeck, fetchDeck } from './customDecks'
-import { createCustomDeckStore } from '../store/customDeckStore'
+import { createCustomDeckStore, withDeckWrite } from '../store/customDeckStore'
+import { createStore } from '../store/storage'
 const deck = { id: 'polska', title: 'Polska', tag: '', blurb: '', words: ['Łódź', 'Żółć'] }
 const reserved = new Set(['mix', 'movies-hi', 'gk'])
 const memory = () => {
@@ -128,5 +129,45 @@ describe('review regressions', () => {
       await vi.advanceTimersByTimeAsync(15_000)
       await assertion
     } finally { vi.useRealTimers() }
+  })
+})
+
+describe('safe writes and statistics', () => {
+  it('reports an external change without invalidating the active in-memory deck', () => {
+    const backing = memory()
+    const a = createCustomDeckStore(backing, reserved)
+    a.save(deck)
+    const b = createCustomDeckStore(backing, reserved)
+    b.remove(deck.id)
+    expect(a.hasExternalChange()).toBe(true)
+    expect(a.get()).toEqual([deck])
+  })
+  it('retains the conflicting deck for explicit recovery and never exposes it as playable', () => {
+    const backing = memory()
+    createCustomDeckStore(backing, reserved).save(deck)
+    const s = createCustomDeckStore(backing, new Set([...reserved, deck.id]))
+    expect(s.conflicts).toEqual([deck])
+    expect(s.get()).toEqual([])
+    expect(s.blocked).toBe(false)
+    s.remove(deck.id)
+    expect(createCustomDeckStore(backing, reserved).get()).toEqual([])
+  })
+  it('reports failure to persist a seen-word reset without losing the live state', () => {
+    const s = createStore({ getItem: () => null, setItem: () => { throw Error('quota') } })
+    expect(s.setSeen('polska', Array.from({ length: 10_000 }, (_, i) => 'word' + i))).toBe(false)
+    expect(s.setSeen('polska', [])).toBe(false)
+    expect(s.get().seen.polska).toEqual([])
+  })
+  it('refuses to write without a browser lock', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'locks')
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined })
+    try {
+      const write = vi.fn()
+      await expect(withDeckWrite(write)).rejects.toThrow(/safe deck writes/i)
+      expect(write).not.toHaveBeenCalled()
+    } finally {
+      if (original) Object.defineProperty(navigator, 'locks', original)
+      else Reflect.deleteProperty(navigator, 'locks')
+    }
   })
 })
