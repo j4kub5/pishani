@@ -6,11 +6,12 @@ import { store } from '../store/storage'
 import { withDeckWrite } from '../store/customDeckStore'
 import { useExternalDeckChange } from '../store/useStore'
 import './deckManager.css'
+import type { RepoSync } from '../store/repoSync'
 
 type Source = 'file' | 'url' | 'text'
 const errorMessage = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong.'
 
-export function DeckManager({ onBack }: { onBack: () => void }) {
+export function DeckManager({ onBack }: { onBack: () => void; repositorySync?: RepoSync }) {
   const decks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
   const externalChange = useExternalDeckChange()
   const [source, setSource] = useState<Source>('file')
