@@ -54,6 +54,14 @@ afterEach(async () => {
 })
 
 describe('Deck Manager UI', () => {
+  it.each([false, true])('places My decks before all built-in decks (has custom deck: %s)', async (hasDeck) => {
+    if (hasDeck) customDeckStore.save(deck)
+    await render(<Home onStart={() => {}} onSettings={() => {}} onManageDecks={() => {}} />)
+    const firstDeckGroup = host.querySelector('main.home > .shelf, main.home > .mix-row')
+    expect(firstDeckGroup?.getAttribute('aria-label')).toBe('My decks')
+    expect(firstDeckGroup?.textContent).toContain('Add / manage decks')
+  })
+
   it('shows the word count on the regular custom slab and opens the manager', async () => {
     customDeckStore.save(deck)
     await render(<App />)
