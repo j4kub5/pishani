@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { RoundSpec } from '../App'
-import { DECKS, MIX, QUIZ_ONLY, type PlayableDeck } from '../data'
+import { DECKS, MIX, QUIZ_ONLY, customDeckStore, playableCustomDeck, type PlayableDeck } from '../data'
 import { exitApp, useBack } from '../lib/back'
 import { canTilt } from '../lib/platform'
 import { store } from '../store/storage'
@@ -38,8 +38,9 @@ function toggleTheme() {
   store.updateSettings({ theme: dark ? 'light' : 'dark' })
 }
 
-export function Home({ onStart, onSettings }: { onStart: (s: RoundSpec) => void; onSettings: () => void }) {
+export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: RoundSpec) => void; onSettings: () => void; onManageDecks: () => void }) {
   const save = useSave()
+  const customDecks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
   const [picked, setPicked] = useState<{ deck: PlayableDeck; index: number } | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [intro] = useState(() => {
@@ -107,6 +108,20 @@ export function Home({ onStart, onSettings }: { onStart: (s: RoundSpec) => void;
           </div>
         </section>
 
+        <section className="shelf" aria-label="My decks" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
+          <h2 className="section-label">My decks</h2>
+          <div className="decks">
+            {customDecks.map((d, i) => (
+              <DeckSlab key={d.id} deck={playableCustomDeck(d)} index={DECKS.length + QUIZ_ONLY.length + 2 + i}
+                best={save.best[d.id]} onPick={setPicked} custom />
+            ))}
+            <button className="slab deck tone-paper" onClick={onManageDecks}>
+              <span className="deck-title">+ Add / manage decks</span>
+              <span className="deck-tag">File · URL · Text</span>
+            </button>
+          </div>
+        </section>
+
         <footer className="legend mono">
           {canTilt ? (
             <>
@@ -167,11 +182,13 @@ function DeckSlab({
   index,
   best,
   onPick,
+  custom = false,
 }: {
   deck: PlayableDeck
   index: number
   best: number | undefined
   onPick: (p: { deck: PlayableDeck; index: number }) => void
+  custom?: boolean
 }) {
   const isMix = deck.id === MIX.id
   const isCollection = !!deck.sections?.length
@@ -191,7 +208,7 @@ function DeckSlab({
             <span className="deck-title">{deck.title}</span>
             <span className="deck-tag">{deck.blurb}</span>
           </span>
-          <DeckArt id={deck.id} />
+          <DeckArt id={custom ? 'mix' : deck.id} />
           {best !== undefined && (
             <span className="deck-foot mono" style={{ borderTop: 0, flexDirection: 'column', gap: 4 }}>
               <span>Best</span>
@@ -201,7 +218,7 @@ function DeckSlab({
         </>
       ) : isWide ? (
         <>
-          <DeckArt id={deck.id} />
+          <DeckArt id={custom ? 'mix' : deck.id} />
           <span className="wide-copy">
             <span className="deck-head mono">
               <span>{pad(index)}</span>
@@ -209,7 +226,7 @@ function DeckSlab({
               {best !== undefined && <span className="best">Best {best}</span>}
             </span>
             <span className="deck-title">{deck.title}</span>
-            <span className="deck-tag">{deck.tag}</span>
+            <span className="deck-tag">{deck.tag}{custom ? (deck.tag ? " · " : "") + deck.words.length + " cards" : ""}</span>
             {isCollection ? (
               <span className="section-chips mono">
                 {deck.sections!.map((s) => (
@@ -228,7 +245,7 @@ function DeckSlab({
             {deck.beta && <span className="beta">Beta</span>}
             {best !== undefined && <span className="best">Best {best}</span>}
           </span>
-          <DeckArt id={deck.id} />
+          <DeckArt id={custom ? 'mix' : deck.id} />
           <span>
             <span className="deck-title">{deck.title}</span>
             <span className="deck-tag">{deck.tag}</span>
