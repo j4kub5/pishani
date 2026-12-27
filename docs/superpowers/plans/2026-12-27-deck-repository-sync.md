@@ -252,12 +252,12 @@ Each task has RED, minimal implementation, GREEN and scoped commit. When remote 
 - Gate D: Task 11 real browser + audit + review green or explicitly blocked; no deployment before user decision.
 - Gate E (user after manual publication): add fixture repo from installed Pixel PWA, real sync, two sources, same-ID local independence, changed repo snapshot (controlled fixture change separately approved), missing and reconnect, offline import/play, update retains existing data/settings, actual Tilt/Swipe. Finish pending T6 four checks and T7. Record exact results before considering merge.
 
-## Execution ledger (not yet started)
+## Execution ledger
 
 - [x] User approved specification DS-01–DS-10 and defaults, 0.8.0 same PR, keep removed decks.
 - [x] Plan drafted against approved spec and existing code; self-review: all requirements mapped, interfaces consistent, RF1–RF5 tests included, no new dependencies, no automatic deployment.
-- [ ] User approves implementation plan.
-- [ ] Task 1 — RED / GREEN / SHA:
+- [x] User approves implementation plan; native execution explicitly authorized, no merge/deploy.
+- [x] Task 1 — [RED #51](https://github.com/j4kub5/pishani/actions/runs/52130725779): 4 behavioral failures, 181 passed, at 20fa305; [GREEN #52](https://github.com/j4kub5/pishani/actions/runs/52130821005): 185/185, build passed at 180a3cb88f40215d9493a45d4d31d4a41afb211b.
 - [ ] Task 2 — RED / GREEN / SHA:
 - [ ] Task 3 — RED / GREEN / SHA:
 - [ ] Task 4 — RED / GREEN / SHA:
@@ -270,4 +270,6 @@ Each task has RED, minimal implementation, GREEN and scoped commit. When remote 
 - [ ] Task 11 — final CI / review / SHA:
 - [ ] Manual acceptance and explicit merge decision.
 
-Planning rulings: exact length validation and explicit root input in Task 1; separate async integrity verification before remote playback; conservative clock rollback/manual recovery; no real mutation of any deck repository for smoke, controlled mock updates and real public fixture reads; no new fixture repo. These implement approved safety constraints, do not expand product scope. No product code written by this planning task.
+Planning rulings: exact length validation and explicit root input in Task 1; separate async integrity verification before remote playback; conservative clock rollback/manual recovery; no real mutation of any deck repository for smoke, controlled mock updates and real public fixture reads; no new fixture repo. These implement approved safety constraints, do not expand product scope. No product code written by the planning task.
+
+Execution preflight: local container has no checkout and GitHub DNS unavailable; Ruling: use existing explicitly authorized feature branch through GitHub connector, no local worktree — remote CI is the verification source, no local test claims. Temporary push-only verification workflow created, baseline [#48](https://github.com/j4kub5/pishani/actions/runs/52130619061) 135/135 and build passed. Interfaces reviewed: T1 types and identity feed T2/T4/T5/T7; T2 store feeds T5–T10; T3 reader feeds T4; T4 snapshots feed T5/6; T6 coordinator feeds T8/9; T7 lookup feeds T8–10; T8 lifecycle feeds T9/10; T9–10 UI feeds T11. Ruling: tests initially use nonfunctional scaffold to obtain behavioral RED, and remote per-file commits rather than local scoped git commits — intermediate CI runs may occur; only exact tested SHA counts. Task 1 complete; no UI or runtime integration yet.
