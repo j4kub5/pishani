@@ -1,0 +1,7 @@
+.repo-manager { min-width: 0; overflow-wrap: anywhere; }
+.repo-manager .repo-source { margin-top: 16px; }
+.repo-manager .repo-toggle { display: flex; align-items: center; gap: 8px; }
+.repo-manager .repo-toggle input { width: auto; }
+.repo-manager .repo-entry { border-top: 1px solid var(--line); display: grid; gap: 6px; padding: 12px 0; }
+.repo-deck-status { display: grid; gap: 3px; font-size: .75rem; overflow-wrap: anywhere; min-width: 0; }
+.repo-manager .repo-meta { font-size: .8rem; }
