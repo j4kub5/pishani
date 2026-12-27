@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { RoundSpec } from '../App'
-import { deckById, type PlayableDeck } from '../data'
+import { deckById, reservedDeckIds, type PlayableDeck } from '../data'
 import { hasQuiz } from '../data/quiz'
 import { useBack } from '../lib/back'
 import { canTilt, isTouch, requestMotion } from '../lib/platform'
@@ -152,7 +152,7 @@ export function SetupSheet({
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="sheet tone-paper" role="dialog" aria-modal="true" aria-label={`${deck.title} setup`}>
+      <section className={`sheet tone-paper${reservedDeckIds.has(deck.id) ? "" : " custom-deck-sheet"}`} role="dialog" aria-modal="true" aria-label={`${deck.title} setup`}>
         <div className="sheet-head">
           <div className="sheet-id">
             <span className="mono">
