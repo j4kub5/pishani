@@ -22,14 +22,15 @@ export function RepositoryManager({cache=repoDeckStore,sync,lock=withDeckWrite,e
     window.addEventListener('online',change);window.addEventListener('offline',change)
     return()=>{window.removeEventListener('online',change);window.removeEventListener('offline',change)}
   },[now])
+  const retryNotBefore=Math.max(data.retryNotBefore??0,state.failure?.retryNotBefore??0)
   useEffect(()=>{
-    const wait=(data.retryNotBefore??0)-now()
+    const wait=retryNotBefore-now()
     if(wait<=0)return
     const timer=setTimeout(()=>setClock(now()),Math.min(wait+10,2147483647))
     return()=>clearTimeout(timer)
-  },[data.retryNotBefore,now,clock])
+  },[retryNotBefore,now,clock])
   const blocked=editing||cache.blocked||externalChange||cache.hasExternalChange()||!canWrite
-  const limited=(data.retryNotBefore??0)>Math.max(clock,now())
+  const limited=retryNotBefore>Math.max(clock,now())
   const syncDisabled=blocked||state.busy||!online||limited
   const conflicts=new Set(cache.conflicts().map(e=>e.gameId))
   async function mutate(fn:()=>void):Promise<boolean>{
@@ -82,7 +83,7 @@ export function RepositoryManager({cache=repoDeckStore,sync,lock=withDeckWrite,e
     {!canWrite&&<p role="alert">Safe repository writes require an up-to-date HTTPS browser.</p>}
     {(externalChange||cache.hasExternalChange())&&<p role="alert">Decks changed in another tab. Reload before editing.</p>}
     {!online&&<p role="status">Offline — using downloaded decks.</p>}
-    {limited&&<p role="status">GitHub rate limit — retry after {stamp(data.retryNotBefore)}.</p>}
+    {limited&&<p role="status">GitHub rate limit — retry after {stamp(retryNotBefore)}.</p>}
     <form className="custom-deck-form" onSubmit={add}>
       <fieldset disabled={blocked||state.busy}>
         <label>GitHub repository<input required value={repository} onChange={e=>setRepository(e.target.value)} placeholder="owner/repository"/></label>
