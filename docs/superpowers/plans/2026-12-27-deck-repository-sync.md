@@ -259,7 +259,7 @@ Each task has RED, minimal implementation, GREEN and scoped commit. When remote 
 - [x] User approves implementation plan; native execution explicitly authorized, no merge/deploy.
 - [x] Task 1 — [RED #51](https://github.com/j4kub5/pishani/actions/runs/52130725779): 4 behavioral failures, 181 passed, at 20fa305; [GREEN #52](https://github.com/j4kub5/pishani/actions/runs/52130821005): 185/185, build passed at 180a3cb88f40215d9493a45d4d31d4a41afb211b.
 - [x] Task 2 — [RED #55](https://github.com/j4kub5/pishani/actions/runs/52131694620): 10 expected behavioral failures, 185 passed at 93be292; [GREEN #56](https://github.com/j4kub5/pishani/actions/runs/52131861967): 195/195, build passed at 30ae79e1b8cb9610a9edfa9db332d386e7165dea.
-- [ ] Task 3 — RED / GREEN / SHA:
+- [x] Task 3 — [RED #59](https://github.com/j4kub5/pishani/actions/runs/52132051396): 16 expected failures, 195 passed at 15cdc08 (scaffold rejection also triggered a test-runner unhandled rejection); [GREEN #61](https://github.com/j4kub5/pishani/actions/runs/52132187741): 211/211, build passed at b50f16098681f613a6e3c9c814797cbecdf09ee7. Existing manual URL import tests green.
 - [ ] Task 4 — RED / GREEN / SHA:
 - [ ] Task 5 — RED / GREEN / SHA:
 - [ ] Task 6 — RED / GREEN / SHA:
@@ -275,3 +275,5 @@ Planning rulings: exact length validation and explicit root input in Task 1; sep
 Execution preflight: local container has no checkout and GitHub DNS unavailable; Ruling: use existing explicitly authorized feature branch through GitHub connector, no local worktree — remote CI is the verification source, no local test claims. Temporary push-only verification workflow created, baseline [#48](https://github.com/j4kub5/pishani/actions/runs/52130619061) 135/135 and build passed. Interfaces reviewed: T1 types and identity feed T2/T4/T5/T7; T2 store feeds T5–T10; T3 reader feeds T4; T4 snapshots feed T5/6; T6 coordinator feeds T8/9; T7 lookup feeds T8–10; T8 lifecycle feeds T9/10; T9–10 UI feeds T11. Ruling: tests initially use nonfunctional scaffold to obtain behavioral RED, and remote per-file commits rather than local scoped git commits — intermediate CI runs may occur; only exact tested SHA counts. Task 1 complete; no UI or runtime integration yet.
 
 Task 2 ruling: synchronous commit validates structure and uniqueness; crypto identity validation occurs on initialization, and the trusted network/add pipeline computes IDs before entering the lock. Risk: a future internal caller bypassing identity helpers could persist an invalid ID that is quarantined as corrupt on restart; coordinator and UI must use those helpers. Namespace and combined local stale guard wiring deferred to T7 per plan. No runtime integration yet.
+
+Task 3 ruling: generic HTTP client races both fetch and stream reads against cancellation; existing fetchDeck adapts size errors to its established 1 MB wording. Budget is consumed even by a rejected oversized stream, and is attempt-local. No new dependencies.
