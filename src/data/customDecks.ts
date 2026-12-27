@@ -38,7 +38,7 @@ export function parseDeck(raw: string, reserved: ReadonlySet<string>): Deck {
 
 export function serializeDeck(deck: Deck): string {
   const { id, title, tag, blurb, words } = deck
-  return JSON.stringify({ id, title, tag, blurb, words }, null, 2) + '\n'
+  return JSON.stringify({ id, title, tag, blurb, words })
 }
 
 export function deckFromText(title: string, tag: string, blurb: string, text: string, reserved: ReadonlySet<string>): Deck {
