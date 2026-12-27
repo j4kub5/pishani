@@ -1,5 +1,5 @@
 import type { RoundSpec } from '../App'
-import { deckById } from '../data'
+import { deckById, reservedDeckIds } from '../data'
 import { score, type Answer } from '../game/round'
 import { useBack } from '../lib/back'
 
@@ -22,7 +22,7 @@ export function Results({
 
   return (
     <div className="screen">
-      <main className="results">
+      <main className={`results${reservedDeckIds.has(deck.id) ? "" : " custom-deck-results"}`}>
         <div className="section-label mono">
           Round over — {deck.title} · {deck.tag}
         </div>
