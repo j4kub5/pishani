@@ -1,4 +1,5 @@
 import type { Deck } from './types'
+import { browserStorage, createCustomDeckStore } from '../store/customDeckStore'
 import { moviesIndian } from './decks/moviesIndian'
 import { moviesIntl } from './decks/moviesIntl'
 import { actorsIndian } from './decks/actorsIndian'
@@ -177,9 +178,18 @@ export const QUIZ_ONLY: PlayableDeck[] = [
 /** Every section of every collection, flattened. */
 export const SECTIONS: PlayableDeck[] = DECKS.flatMap((d) => d.sections ?? [])
 
+export const reservedDeckIds = new Set([...DECKS, ...SECTIONS, ...QUIZ_ONLY, MIX].map(d => d.id))
+export const customDeckStore = createCustomDeckStore(browserStorage(), reservedDeckIds)
+export function playableCustomDeck(deck: Deck): PlayableDeck {
+  return { ...deck, tone: 'paper' }
+}
+
 export function deckById(id: string): PlayableDeck | undefined {
   if (id === MIX_ID) return MIX
-  return DECKS.find((d) => d.id === id) ?? SECTIONS.find((d) => d.id === id) ?? QUIZ_ONLY.find((d) => d.id === id)
+  const builtIn = DECKS.find((d) => d.id === id) ?? SECTIONS.find((d) => d.id === id) ?? QUIZ_ONLY.find((d) => d.id === id)
+  if (builtIn) return builtIn
+  const custom = customDeckStore.get().find(d => d.id === id)
+  return custom && playableCustomDeck(custom)
 }
 
 /** The collection a section belongs to (or the deck itself). */
