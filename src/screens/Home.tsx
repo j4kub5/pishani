@@ -84,32 +84,7 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
           </div>
         </header>
 
-        <div className="decks mix-row" style={{ '--i': 0 } as React.CSSProperties}>
-          <DeckSlab deck={MIX} index={1} best={save.best[MIX.id]} onPick={setPicked} />
-        </div>
-
-        {SHELVES.map((shelf, n) => (
-          <section className="shelf" key={shelf.title} aria-label={shelf.title} style={{ '--i': n + 1 } as React.CSSProperties}>
-            <h2 className="section-label">{shelf.title}</h2>
-            <div className="decks">
-              {shelf.ids.map((id) => {
-                const d = byId.get(id)!
-                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={save.best[id]} onPick={setPicked} />
-              })}
-            </div>
-          </section>
-        ))}
-
-        <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 1 } as React.CSSProperties}>
-          <h2 className="section-label">Quizmaster only</h2>
-          <div className="decks">
-          {QUIZ_ONLY.map((d, i) => (
-            <DeckSlab key={d.id} deck={d} index={DECKS.length + 2 + i} best={undefined} onPick={setPicked} />
-          ))}
-          </div>
-        </section>
-
-        <section className="shelf" aria-label="My decks" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
+        <section className="shelf" aria-label="My decks" style={{ '--i': 0 } as React.CSSProperties}>
           <h2 className="section-label">My decks</h2>
           {externalChange && <p role="status">Decks changed in another tab. <button className="link mono" onClick={() => window.location.reload()}>Reload</button></p>}
           <div className="decks">
@@ -121,6 +96,31 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
               <span className="deck-title">+ Add / manage decks</span>
               <span className="deck-tag">File · URL · Text</span>
             </button>
+          </div>
+        </section>
+
+        <div className="decks mix-row" style={{ '--i': 1 } as React.CSSProperties}>
+          <DeckSlab deck={MIX} index={1} best={save.best[MIX.id]} onPick={setPicked} />
+        </div>
+
+        {SHELVES.map((shelf, n) => (
+          <section className="shelf" key={shelf.title} aria-label={shelf.title} style={{ '--i': n + 2 } as React.CSSProperties}>
+            <h2 className="section-label">{shelf.title}</h2>
+            <div className="decks">
+              {shelf.ids.map((id) => {
+                const d = byId.get(id)!
+                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={save.best[id]} onPick={setPicked} />
+              })}
+            </div>
+          </section>
+        ))}
+
+        <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
+          <h2 className="section-label">Quizmaster only</h2>
+          <div className="decks">
+          {QUIZ_ONLY.map((d, i) => (
+            <DeckSlab key={d.id} deck={d} index={DECKS.length + 2 + i} best={undefined} onPick={setPicked} />
+          ))}
           </div>
         </section>
 
