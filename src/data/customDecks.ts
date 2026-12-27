@@ -29,6 +29,11 @@ export function normalizeDeck(input: unknown, reserved: ReadonlySet<string>): De
   return deck
 }
 
+export function decodeDeckUtf8(bytes: Uint8Array): string {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) }
+  catch { throw new Error('Invalid UTF-8 encoding.') }
+}
+
 export function parseDeck(raw: string, reserved: ReadonlySet<string>): Deck {
   if (new TextEncoder().encode(raw).length > MAX_DECK_BYTES) throw new Error('JSON file exceeds 1 MB.')
   let parsed: unknown
@@ -54,8 +59,11 @@ export async function fetchDeck(url: string, reserved: ReadonlySet<string>, get:
   const timeout = setTimeout(() => controller.abort(), 15_000)
   try {
     const response = await get(address.href, { signal: controller.signal, credentials: 'omit', redirect: 'error' })
-    if (!response.ok) throw new Error('Download failed (HTTP ' + response.status + ').')
-    if (Number(response.headers.get('content-length')) > MAX_DECK_BYTES) throw new Error('JSON file exceeds 1 MB.')
+    if (!response.ok || Number(response.headers.get('content-length')) > MAX_DECK_BYTES) {
+      await response.body?.cancel().catch(() => {})
+      if (!response.ok) throw new Error('Download failed (HTTP ' + response.status + ').')
+      throw new Error('JSON file exceeds 1 MB.')
+    }
     const reader = response.body?.getReader()
     if (!reader) throw new Error('Empty response.')
     const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -66,9 +74,9 @@ export async function fetchDeck(url: string, reserved: ReadonlySet<string>, get:
         if (done) break
         size += value.byteLength
         if (size > MAX_DECK_BYTES) throw new Error('JSON file exceeds 1 MB.')
-        raw += decoder.decode(value, { stream: true })
+        try { raw += decoder.decode(value, { stream: true }) } catch { throw new Error('Invalid UTF-8 encoding.') }
       }
-      raw += decoder.decode()
+      try { raw += decoder.decode() } catch { throw new Error('Invalid UTF-8 encoding.') }
     } finally {
       await reader.cancel().catch(() => {})
       reader.releaseLock()
