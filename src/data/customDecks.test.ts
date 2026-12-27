@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { normalizeDeck, parseDeck, deckFromText, serializeDeck, fetchDeck } from './customDecks'
 import { createCustomDeckStore } from '../store/customDeckStore'
 const deck = { id: 'polska', title: 'Polska', tag: '', blurb: '', words: ['Łódź', 'Żółć'] }
@@ -64,5 +64,69 @@ describe('custom decks', () => {
     expect(s.error).toBeTruthy()
     expect(() => s.save(deck)).toThrow()
     expect(backing.getItem('pishani:custom-decks:v1')).toBe('{')
+  })
+})
+
+describe('review regressions', () => {
+  it('does not overwrite decks from a second store with a stale snapshot', () => {
+    const backing = memory()
+    const a = createCustomDeckStore(backing, reserved)
+    const b = createCustomDeckStore(backing, reserved)
+    a.save(deck)
+    expect(() => b.save({ ...deck, id: 'filmy' })).toThrow(/changed|reload|conflict/i)
+    expect(createCustomDeckStore(backing, reserved).get()).toEqual([deck])
+  })
+  it('rejects stale replacement and removal without losing another tab’s changes', () => {
+    const backing = memory()
+    const a = createCustomDeckStore(backing, reserved)
+    a.save(deck)
+    const b = createCustomDeckStore(backing, reserved)
+    a.save({ ...deck, title: 'Updated' }, true)
+    expect(() => b.remove(deck.id)).toThrow(/changed|reload|conflict/i)
+    expect(() => b.save({ ...deck, title: 'Old' }, true)).toThrow(/changed|reload|conflict/i)
+    expect(createCustomDeckStore(backing, reserved).get()[0].title).toBe('Updated')
+  })
+  it('keeps unaffected decks usable if upstream reserves a previously valid ID', () => {
+    const backing = memory()
+    const a = createCustomDeckStore(backing, reserved)
+    a.save(deck)
+    a.save({ ...deck, id: 'filmy' })
+    const b = createCustomDeckStore(backing, new Set([...reserved, deck.id]))
+    expect(b.get().map(d => d.id)).toEqual(['filmy'])
+    expect(b.error).toBeTruthy()
+    expect(() => b.save({ ...deck, id: 'third' })).not.toThrow()
+    expect(createCustomDeckStore(backing, reserved).get().map(d => d.id)).toEqual(['polska', 'filmy', 'third'])
+  })
+  it('reports invalid UTF-8 separately from network failure', async () => {
+    await expect(fetchDeck('https://example.com/deck.json', reserved, async () =>
+      new Response(new Uint8Array([0xff, 0xfe])))).rejects.toThrow(/UTF-8/i)
+  })
+  it('cancels a response body rejected by its declared size', async () => {
+    let cancelled = false
+    const response = new Response(new ReadableStream({ cancel() { cancelled = true } }),
+      { headers: { 'content-length': '1000001' } })
+    await expect(fetchDeck('https://example.com/deck.json', reserved, async () => response)).rejects.toThrow(/1 MB/)
+    expect(cancelled).toBe(true)
+  })
+  it('rejects a streamed body over the byte limit without content-length', async () => {
+    let cancelled = false
+    const response = new Response(new ReadableStream({
+      start(c) { c.enqueue(new Uint8Array(1_000_001)) },
+      cancel() { cancelled = true },
+    }))
+    await expect(fetchDeck('https://example.com/deck.json', reserved, async () => response)).rejects.toThrow(/1 MB/)
+    expect(cancelled).toBe(true)
+  })
+  it('reports a timed-out fetch', async () => {
+    vi.useFakeTimers()
+    try {
+      const result = fetchDeck('https://example.com/deck.json', reserved, (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+        }))
+      const assertion = expect(result).rejects.toThrow(/timed out/i)
+      await vi.advanceTimersByTimeAsync(15_000)
+      await assertion
+    } finally { vi.useRealTimers() }
   })
 })
