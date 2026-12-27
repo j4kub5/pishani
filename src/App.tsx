@@ -7,6 +7,7 @@ import { store, type Mode, type QuizStyle } from './store/storage'
 import { Quiz } from './screens/Quiz'
 import { QuizDone } from './screens/QuizDone'
 import { Home } from './screens/Home'
+import { DeckManager } from './screens/DeckManager'
 import { Round } from './screens/Round'
 import { Results } from './screens/Results'
 import { Settings } from './screens/Settings'
@@ -33,6 +34,7 @@ export interface RoundSpec {
 type View =
   | { name: 'home' }
   | { name: 'settings' }
+  | { name: 'deckManager' }
   | { name: 'round'; spec: RoundSpec; run: number }
   | { name: 'results'; spec: RoundSpec; answers: Answer[]; isBest: boolean }
   | { name: 'quiz'; spec: RoundSpec; cards: QuizCard[]; run: number }
@@ -72,7 +74,9 @@ export function App() {
 
   switch (view.name) {
     case 'home':
-      return <Home onStart={start} onSettings={() => setView({ name: 'settings' })} />
+      return <Home onStart={start} onSettings={() => setView({ name: 'settings' })} onManageDecks={() => setView({ name: 'deckManager' })} />
+    case 'deckManager':
+      return <DeckManager onBack={() => setView({ name: 'home' })} />
     case 'settings':
       return <Settings onBack={() => setView({ name: 'home' })} />
     case 'round':
