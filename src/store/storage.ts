@@ -112,8 +112,13 @@ export function createStore(backing: Pick<Storage, 'getItem' | 'setItem'> | null
 
   function commit(next: SaveData) {
     data = next
-    safe(() => backing?.setItem(STORAGE_NAME, JSON.stringify(next)), undefined)
+    const persisted = safe(() => {
+      if (!backing) return false
+      backing.setItem(STORAGE_NAME, JSON.stringify(next))
+      return true
+    }, false)
     listeners.forEach((l) => l())
+    return persisted
   }
 
   return {
@@ -126,7 +131,7 @@ export function createStore(backing: Pick<Storage, 'getItem' | 'setItem'> | null
       commit({ ...data, settings: { ...data.settings, ...patch } })
     },
     setSeen(deckId: string, seen: string[]) {
-      commit({ ...data, seen: { ...data.seen, [deckId]: seen } })
+      return commit({ ...data, seen: { ...data.seen, [deckId]: seen } })
     },
     /** Records a finished round. Returns true if it set a new best. */
     recordRound(rec: RoundRecord, shownWords: { word: string; verdict: Verdict }[]): boolean {
