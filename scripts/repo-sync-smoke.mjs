@@ -56,7 +56,7 @@ await until(async()=> (await fetch(origin)).ok,'preview server')
 await until(async()=> (await fetch(chrome+'/json/version')).ok,'Chrome CDP')
 const a=await page(),b=await page()
 try {
-  await a.metrics(320,640);await a.send('Page.navigate',{url:origin});await a.wait(home,'home')
+  await a.send('Page.bringToFront');await a.metrics(320,640);await a.send('Page.navigate',{url:origin});await a.wait(home,'home')
   assert.equal(await a.js('!!navigator.locks'),true)
   await a.js('localStorage.setItem('+JSON.stringify(localKey)+','+JSON.stringify(JSON.stringify([local]))+');localStorage.setItem('+JSON.stringify(statsKey)+','+JSON.stringify(JSON.stringify(stats))+')')
   await a.send('Page.reload');await a.wait(home,'seeded home')
@@ -104,6 +104,7 @@ try {
   // Second tab holds the real prior snapshot. Mock only the first tab's
   // transport from this point; GitHub files and refs are never mutated.
   await b.send('Page.navigate',{url:origin});await b.wait('document.querySelectorAll(".repo-shelf button").length===2','second tab hydrated')
+  await a.send('Page.bringToFront');await a.wait('document.visibilityState==="visible"','first tab foreground')
   const statsAfter=await a.js('localStorage.getItem('+JSON.stringify(statsKey)+')')
   const updated={...history,title:'Historia updated',words:['Nowe słowo']}
   const geofile={name:'nested/geography.json',blob:entry(geo.id).blobSha,deck:geo}
@@ -113,7 +114,8 @@ try {
   assert.deepEqual(cache.entries.find(e=>e.gameId===hid).deck,updated)
   assert.equal(cache.entries.length,2)
   await b.wait('document.body.textContent.includes("Decks changed in another tab")','repo stale tab notice')
-  await openManager(b);assert.equal(await b.js('document.querySelector(".repo-manager fieldset").disabled'),true)
+  await b.send('Page.bringToFront');await openManager(b);assert.equal(await b.js('document.querySelector(".repo-manager fieldset").disabled'),true)
+  await a.send('Page.bringToFront');await a.wait('document.visibilityState==="visible"','first tab foreground again')
   await mock(a,'c',[geofile]);await sync(a);cache=await state(a)
   assert.equal(cache.entries.find(e=>e.gameId===hid).status,'missing')
   await mock(a,'d',[{name:'restored.json',blob:s('1'),deck:updated},geofile]);await sync(a)
