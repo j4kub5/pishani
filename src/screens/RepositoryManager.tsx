@@ -89,7 +89,7 @@ export function RepositoryManager({cache=repoDeckStore,sync,lock=withDeckWrite,e
         <label>Branch<input required value={branch} onChange={e=>setBranch(e.target.value)}/></label>
         <label>Directory<input value={directory} onChange={e=>setDirectory(e.target.value)} placeholder="decks"/></label>
         {!directory&&<p>Root directory selected — all JSON files in the repository must be valid decks.</p>}
-        <button className="slab cta tone-red" type="submit">Add &amp; sync</button>
+        <button className="slab cta tone-red" type="submit" disabled={blocked||state.busy}>Add &amp; sync</button>
       </fieldset>
     </form>
     {error&&<p role="alert">{error}</p>}
