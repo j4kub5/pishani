@@ -4,7 +4,7 @@ import { DECKS, MIX, QUIZ_ONLY, customDeckStore, playableCustomDeck, type Playab
 import { exitApp, useBack } from '../lib/back'
 import { canTilt } from '../lib/platform'
 import { store } from '../store/storage'
-import { useSave } from '../store/useStore'
+import { useExternalDeckChange, useSave } from '../store/useStore'
 import { DeckArt } from '../ui/DeckArt'
 import { GearIcon, ThemeIcon } from '../ui/Icons'
 import { SetupSheet } from './SetupSheet'
@@ -40,6 +40,7 @@ function toggleTheme() {
 
 export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: RoundSpec) => void; onSettings: () => void; onManageDecks: () => void }) {
   const save = useSave()
+  const externalChange = useExternalDeckChange()
   const customDecks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
   const [picked, setPicked] = useState<{ deck: PlayableDeck; index: number } | null>(null)
   const [leaving, setLeaving] = useState(false)
@@ -110,6 +111,7 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
 
         <section className="shelf" aria-label="My decks" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
           <h2 className="section-label">My decks</h2>
+          {externalChange && <p role="status">Decks changed in another tab. <button className="link mono" onClick={() => window.location.reload()}>Reload</button></p>}
           <div className="decks">
             {customDecks.map((d, i) => (
               <DeckSlab key={d.id} deck={playableCustomDeck(d)} index={DECKS.length + QUIZ_ONLY.length + 2 + i}
@@ -195,7 +197,7 @@ function DeckSlab({
   const isWide = isCollection || WIDE.has(deck.id)
   return (
     <button
-      className={`slab deck ${isMix ? 'mix tone-red' : `tone-${deck.tone}`} ${isWide ? 'wide' : ''}`}
+      className={`slab deck ${isMix ? 'mix tone-red' : `tone-${deck.tone}`} ${isWide ? 'wide' : ''} ${custom ? 'custom-deck-slab' : ''}`}
       onClick={() => onPick({ deck, index })}
       aria-label={`${deck.title}, ${deck.tag}`}
     >
@@ -208,7 +210,7 @@ function DeckSlab({
             <span className="deck-title">{deck.title}</span>
             <span className="deck-tag">{deck.blurb}</span>
           </span>
-          <DeckArt id={custom ? 'mix' : deck.id} />
+          <DeckArt id={deck.id} />
           {best !== undefined && (
             <span className="deck-foot mono" style={{ borderTop: 0, flexDirection: 'column', gap: 4 }}>
               <span>Best</span>
@@ -218,7 +220,7 @@ function DeckSlab({
         </>
       ) : isWide ? (
         <>
-          <DeckArt id={custom ? 'mix' : deck.id} />
+          <DeckArt id={deck.id} />
           <span className="wide-copy">
             <span className="deck-head mono">
               <span>{pad(index)}</span>
@@ -226,7 +228,7 @@ function DeckSlab({
               {best !== undefined && <span className="best">Best {best}</span>}
             </span>
             <span className="deck-title">{deck.title}</span>
-            <span className="deck-tag">{deck.tag}{custom ? (deck.tag ? " · " : "") + deck.words.length + " cards" : ""}</span>
+            <span className="deck-tag">{deck.tag}</span>
             {isCollection ? (
               <span className="section-chips mono">
                 {deck.sections!.map((s) => (
@@ -248,7 +250,7 @@ function DeckSlab({
           <DeckArt id={custom ? 'mix' : deck.id} />
           <span>
             <span className="deck-title">{deck.title}</span>
-            <span className="deck-tag">{deck.tag}</span>
+            <span className="deck-tag">{deck.tag}{custom && (deck.tag ? ' · ' : '') + deck.words.length + ' cards'}</span>
           </span>
         </>
       )}
