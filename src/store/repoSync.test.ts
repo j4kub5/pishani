@@ -130,6 +130,17 @@ describe('repository sync coordinator',()=>{
     await h.sync.syncAll(true);expect(h.get).toHaveBeenCalledTimes(1);expect(h.store.get().retryNotBefore).toBeGreaterThan(h.clock.now)
     expect(await h.sync.syncOne(b.k,true)).toBe('skipped');expect(h.get).toHaveBeenCalledTimes(1)
   })
+  it('still stops all requests at a rate limit when persisting backoff fails',async()=>{
+    const h=await harness(),b=await h.add('two')
+    h.get.mockImplementationOnce(async()=>{
+      h.backing.setItem.mockImplementationOnce(()=>{throw Error('quota')})
+      return new Response(null,{status:429,headers:{'retry-after':'120'}})
+    })
+    await h.sync.syncAll(true)
+    expect(h.get).toHaveBeenCalledTimes(1)
+    expect(await h.sync.syncOne(b.k,true)).toBe('skipped')
+    expect(h.get).toHaveBeenCalledTimes(1)
+  })
   it('does not claim success when the final cache write fails',async()=>{
     const h=await harness()
     h.get.mockImplementation(async u=>{if(String(u).includes('raw.githubusercontent'))h.backing.setItem.mockImplementationOnce(()=>{throw Error('quota')});return success(u)})
