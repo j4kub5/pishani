@@ -1,4 +1,5 @@
 import type { Deck } from './types'
+import { requestUtf8, RepoRequestError } from './repository/http'
 
 export const MAX_DECK_BYTES = 1_000_000
 const MAX_WORDS = 10_000
@@ -51,42 +52,16 @@ export function deckFromText(title: string, tag: string, blurb: string, text: st
   return normalizeDeck({ id: 'custom-' + crypto.randomUUID(), title, tag, blurb, words: text.split(/\r?\n/) }, reserved)
 }
 
-export async function fetchDeck(url: string, reserved: ReadonlySet<string>, get: typeof fetch = fetch): Promise<Deck> {
+export async function fetchDeck(url: string, reserved: ReadonlySet<string>, get: typeof fetch = fetch, options: {signal?:AbortSignal;budget?:{remaining:number};cache?:RequestCache} = {}): Promise<Deck> {
   let address: URL
   try { address = new URL(url.trim()) } catch { throw new Error('Enter a valid HTTPS JSON URL.') }
   if (address.protocol !== 'https:' || address.username || address.password) throw new Error('Use an HTTPS URL without credentials.')
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 15_000)
   try {
-    const response = await get(address.href, { signal: controller.signal, credentials: 'omit', redirect: 'error' })
-    if (!response.ok || Number(response.headers.get('content-length')) > MAX_DECK_BYTES) {
-      await response.body?.cancel().catch(() => {})
-      if (!response.ok) throw new Error('Download failed (HTTP ' + response.status + ').')
-      throw new Error('JSON file exceeds 1 MB.')
-    }
-    const reader = response.body?.getReader()
-    if (!reader) throw new Error('Empty response.')
-    const decoder = new TextDecoder('utf-8', { fatal: true })
-    let raw = '', size = 0
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        size += value.byteLength
-        if (size > MAX_DECK_BYTES) throw new Error('JSON file exceeds 1 MB.')
-        try { raw += decoder.decode(value, { stream: true }) } catch { throw new Error('Invalid UTF-8 encoding.') }
-      }
-      try { raw += decoder.decode() } catch { throw new Error('Invalid UTF-8 encoding.') }
-    } finally {
-      await reader.cancel().catch(() => {})
-      reader.releaseLock()
-    }
-    return parseDeck(raw, reserved)
-  } catch (e) {
-    if (controller.signal.aborted) throw new Error('Download timed out.')
-    if (e instanceof TypeError) throw new Error('Cannot download JSON. Check the network, CORS and use a direct raw URL.')
+    const {text}=await requestUtf8(address.href,{...options,get,maxBytes:MAX_DECK_BYTES})
+    return parseDeck(text,reserved)
+  }catch(e){
+    if(e instanceof RepoRequestError && e.failure.kind==='invalid' && e.message.startsWith('Download exceeds byte limit'))throw new Error('JSON file exceeds 1 MB.')
+    if(e instanceof RepoRequestError && e.failure.kind==='rate-limit')throw new Error(e.message)
     throw e
-  } finally {
-    clearTimeout(timeout)
   }
 }
