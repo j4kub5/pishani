@@ -13,6 +13,7 @@ import { Results } from './screens/Results'
 import { Settings } from './screens/Settings'
 import { lockLandscape } from './lib/platform'
 import { sfx } from './lib/sound'
+import { useRepoSync } from './store/useRepoSync'
 
 export interface RoundSpec {
   deckId: string
@@ -52,10 +53,15 @@ const quizSeenKey = (deckId: string) => `quiz:${deckId}`
 
 export function App() {
   const [view, setView] = useState<View>({ name: 'home' })
+  const [setupOpen, setSetupOpen] = useState(false)
+  const repositorySync = useRepoSync({view: view.name === 'home' || view.name === 'deckManager' ? view.name : 'unsafe', setupOpen})
+  function go(next: View) { repositorySync.suspend(); setSetupOpen(false); setView(next) }
+  function setupChanged(open: boolean) { if(open) repositorySync.suspend(); setSetupOpen(open) }
 
   // Must run inside the tap handler: fullscreen, orientation lock and the
   // AudioContext are all gated on a user gesture.
   function start(spec: RoundSpec) {
+    repositorySync.suspend()
     sfx.unlock()
     if (spec.mode === 'quiz') {
       // No orientation lock: the phone sits on a table, either way up.
@@ -65,27 +71,27 @@ export function App() {
         spec.count ?? 10,
       )
       store.setSeen(quizSeenKey(spec.deckId), bag.seen)
-      setView({ name: 'quiz', spec, cards: bag.cards, run: Date.now() })
+      go({ name: 'quiz', spec, cards: bag.cards, run: Date.now() })
       return
     }
     void lockLandscape()
-    setView({ name: 'round', spec, run: Date.now() })
+    go({ name: 'round', spec, run: Date.now() })
   }
 
   switch (view.name) {
     case 'home':
-      return <Home onStart={start} onSettings={() => setView({ name: 'settings' })} onManageDecks={() => setView({ name: 'deckManager' })} />
+      return <Home onSetupOpenChange={setupChanged} onStart={start} onSettings={() => go({ name: 'settings' })} onManageDecks={() => go({ name: 'deckManager' })} />
     case 'deckManager':
-      return <DeckManager onBack={() => setView({ name: 'home' })} />
+      return <DeckManager repositorySync={repositorySync} onBack={() => go({ name: 'home' })} />
     case 'settings':
-      return <Settings onBack={() => setView({ name: 'home' })} />
+      return <Settings onBack={() => go({ name: 'home' })} />
     case 'round':
       return (
         <Round
           key={view.run}
           spec={view.spec}
-          onQuit={() => setView({ name: 'home' })}
-          onDone={(answers, isBest) => setView({ name: 'results', spec: view.spec, answers, isBest })}
+          onQuit={() => go({ name: 'home' })}
+          onDone={(answers, isBest) => go({ name: 'results', spec: view.spec, answers, isBest })}
         />
       )
     case 'quiz':
@@ -97,8 +103,8 @@ export function App() {
           style={view.spec.quizStyle ?? 'mcq'}
           seconds={view.spec.seconds}
           solo={view.spec.solo}
-          onQuit={() => setView({ name: 'home' })}
-          onDone={(asked, picks) => setView({ name: 'quizDone', spec: view.spec, asked, picks })}
+          onQuit={() => go({ name: 'home' })}
+          onDone={(asked, picks) => go({ name: 'quizDone', spec: view.spec, asked, picks })}
         />
       )
     case 'quizDone':
@@ -108,7 +114,7 @@ export function App() {
           asked={view.asked}
           picks={view.picks}
           onAgain={() => start(view.spec)}
-          onHome={() => setView({ name: 'home' })}
+          onHome={() => go({ name: 'home' })}
         />
       )
     case 'results':
@@ -118,7 +124,7 @@ export function App() {
           answers={view.answers}
           isBest={view.isBest}
           onAgain={() => start(view.spec)}
-          onHome={() => setView({ name: 'home' })}
+          onHome={() => go({ name: 'home' })}
         />
       )
   }
