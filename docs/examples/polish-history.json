@@ -1,0 +1,11 @@
+{
+  "id": "pl-history-example",
+  "title": "Historia Polski",
+  "tag": "Historia",
+  "blurb": "Przykładowa talia",
+  "words": [
+    "Mieszko I",
+    "Bitwa pod Grunwaldem",
+    "Konstytucja 3 maja"
+  ]
+}
