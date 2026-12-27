@@ -1,5 +1,6 @@
 import type { Deck } from '../data/types'
 import { normalizeDeck } from '../data/customDecks'
+import { isInternalId } from '../data/repository/identity'
 
 export const CUSTOM_DECKS_KEY = 'pishani:custom-decks:v1'
 const MAX_DECKS = 100
@@ -14,7 +15,7 @@ export async function withDeckWrite<T>(write: () => T): Promise<T> {
   return navigator.locks.request(CUSTOM_DECKS_KEY, write)
 }
 
-export function createCustomDeckStore(backing: Backing | null, reserved: ReadonlySet<string>) {
+export function createCustomDeckStore(backing: Backing | null, reserved: ReadonlySet<string>, otherStale: () => boolean = () => false) {
   let all: Deck[] = []
   let decks: Deck[] = []
   let conflicts: Deck[] = []
@@ -55,7 +56,7 @@ export function createCustomDeckStore(backing: Backing | null, reserved: Readonl
 
   function commit(next: Deck[]) {
     if (fatal || !backing) throw new Error(fatal ?? 'Local storage is unavailable.')
-    if (hasExternalChange()) throw new Error('Decks changed in another tab. Reload before making changes.')
+    if (hasExternalChange() || otherStale()) throw new Error('Decks changed in another tab. Reload before making changes.')
     if (next.length > MAX_DECKS) throw new Error('Maximum 100 custom decks.')
     const raw = JSON.stringify(next)
     if (new TextEncoder().encode(raw).length > MAX_TOTAL_BYTES) throw new Error('Custom deck storage exceeds 2 MB.')
@@ -78,6 +79,7 @@ export function createCustomDeckStore(backing: Backing | null, reserved: Readonl
     save(input: unknown, replace = false) {
       const deck = normalizeDeck(input, reserved)
       const existing = decks.some(d => d.id === deck.id)
+      if (isInternalId(deck.id) && !existing) throw new Error('Reserved repository game ID.')
       if (existing && !replace) throw new Error('Confirm replacement first.')
       commit(existing ? all.map(d => d.id === deck.id ? deck : d) : [...all, deck])
     },
