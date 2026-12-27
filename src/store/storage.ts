@@ -107,14 +107,17 @@ type Listener = () => void
 
 /** Tiny observable store; React reads it through useSyncExternalStore. */
 export function createStore(backing: Pick<Storage, 'getItem' | 'setItem'> | null) {
-  let data = parse(safe(() => backing?.getItem(STORAGE_NAME) ?? null, null))
+  let persistedSnapshot = safe(() => backing?.getItem(STORAGE_NAME), undefined)
+  let data = parse(persistedSnapshot ?? null)
   const listeners = new Set<Listener>()
 
   function commit(next: SaveData) {
     data = next
     const persisted = safe(() => {
       if (!backing) return false
-      backing.setItem(STORAGE_NAME, JSON.stringify(next))
+      const raw = JSON.stringify(next)
+      backing.setItem(STORAGE_NAME, raw)
+      persistedSnapshot = raw
       return true
     }, false)
     listeners.forEach((l) => l())
@@ -132,6 +135,15 @@ export function createStore(backing: Pick<Storage, 'getItem' | 'setItem'> | null
     },
     setSeen(deckId: string, seen: string[]) {
       return commit({ ...data, seen: { ...data.seen, [deckId]: seen } })
+    },
+    /** Deck management must not overwrite already-persisted newer stats.
+     * This is a conservative snapshot check, not a cross-tab CAS; ordinary
+     * upstream game writers do not participate in the deck write lock.
+     */
+    resetSeenIfCurrent(deckId: string) {
+      if (!backing || persistedSnapshot === undefined) return false
+      if (!safe(() => backing.getItem(STORAGE_NAME) === persistedSnapshot, false)) return false
+      return commit({ ...data, seen: { ...data.seen, [deckId]: [] } })
     },
     /** Records a finished round. Returns true if it set a new best. */
     recordRound(rec: RoundRecord, shownWords: { word: string; verdict: Verdict }[]): boolean {
