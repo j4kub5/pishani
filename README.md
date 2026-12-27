@@ -19,6 +19,10 @@ It works **fully offline** as a PWA or an Android APK, fits every screen from 32
   <img src="docs/screenshots/07-correct.webp" width="400" alt="Correct flash">
 </p>
 
+## Custom word decks
+
+Create, import, export and manage your own word decks in the PWA. See [the custom deck guide](docs/custom-decks.md).
+
 ## How to play
 
 1. Pick a deck, a mode and a round length (30, 60, 90 or 120 seconds).
