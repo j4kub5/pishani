@@ -38,11 +38,13 @@ function toggleTheme() {
   store.updateSettings({ theme: dark ? 'light' : 'dark' })
 }
 
-export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: RoundSpec) => void; onSettings: () => void; onManageDecks: () => void }) {
+export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: { onStart: (s: RoundSpec) => void; onSettings: () => void; onManageDecks: () => void; onSetupOpenChange?: (open: boolean) => void }) {
   const save = useSave()
   const externalChange = useExternalDeckChange()
   const customDecks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
   const [picked, setPicked] = useState<{ deck: PlayableDeck; index: number } | null>(null)
+  const pick = (value: { deck: PlayableDeck; index: number }) => { onSetupOpenChange?.(true); setPicked(value) }
+  const closeSetup = () => { onSetupOpenChange?.(false); setPicked(null) }
   const [leaving, setLeaving] = useState(false)
   const [intro] = useState(() => {
     const first = !introPlayed
@@ -90,7 +92,7 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
           <div className="decks">
             {customDecks.map((d, i) => (
               <DeckSlab key={d.id} deck={playableCustomDeck(d)} index={DECKS.length + QUIZ_ONLY.length + 2 + i}
-                best={save.best[d.id]} onPick={setPicked} custom />
+                best={save.best[d.id]} onPick={pick} custom />
             ))}
             <button className="slab deck tone-paper" onClick={onManageDecks}>
               <span className="deck-title">+ Add / manage decks</span>
@@ -100,7 +102,7 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
         </section>
 
         <div className="decks mix-row" style={{ '--i': 1 } as React.CSSProperties}>
-          <DeckSlab deck={MIX} index={1} best={save.best[MIX.id]} onPick={setPicked} />
+          <DeckSlab deck={MIX} index={1} best={save.best[MIX.id]} onPick={pick} />
         </div>
 
         {SHELVES.map((shelf, n) => (
@@ -109,7 +111,7 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
             <div className="decks">
               {shelf.ids.map((id) => {
                 const d = byId.get(id)!
-                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={save.best[id]} onPick={setPicked} />
+                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={save.best[id]} onPick={pick} />
               })}
             </div>
           </section>
@@ -119,7 +121,7 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
           <h2 className="section-label">Quizmaster only</h2>
           <div className="decks">
           {QUIZ_ONLY.map((d, i) => (
-            <DeckSlab key={d.id} deck={d} index={DECKS.length + 2 + i} best={undefined} onPick={setPicked} />
+            <DeckSlab key={d.id} deck={d} index={DECKS.length + 2 + i} best={undefined} onPick={pick} />
           ))}
           </div>
         </section>
@@ -148,7 +150,7 @@ export function Home({ onStart, onSettings, onManageDecks }: { onStart: (s: Roun
         <SetupSheet
           deck={picked.deck}
           label={pad(picked.index)}
-          onClose={() => setPicked(null)}
+          onClose={closeSetup}
           onStart={onStart}
         />
       )}
