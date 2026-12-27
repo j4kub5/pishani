@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef } from 'react'
  * a word — "Dilwale Dulhania Le Jayenge" and "Goa" both fill the slab.
  * Binary search on font-size, re-run on resize and once webfonts land.
  */
-export function FitText({ text, className = '', max = 480 }: { text: string; className?: string; max?: number }) {
+export function FitText({ text, className = '', max = 480, wrapLongWords = false }: { text: string; className?: string; max?: number; wrapLongWords?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
 
@@ -20,6 +20,18 @@ export function FitText({ text, className = '', max = 480 }: { text: string; cla
       const h = b.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
       if (w <= 0 || h <= 0) return
       let lo = 12
+      // Keep the original unbroken-word layout unless an imported word
+      // cannot fit even at the normal minimum size.
+      el.style.overflowWrap = ''
+      el.style.wordBreak = ''
+      if (wrapLongWords) {
+        el.style.fontSize = '12px'
+        if (el.scrollWidth > w + 0.5 || el.scrollHeight > h + 0.5) {
+          el.style.overflowWrap = 'anywhere'
+          el.style.wordBreak = 'normal'
+          if (el.scrollWidth > w + 0.5 || el.scrollHeight > h + 0.5) lo = 8
+        }
+      }
       let hi = Math.max(lo, Math.min(h, max))
       while (hi - lo > 1) {
         const mid = (lo + hi) / 2
@@ -36,7 +48,7 @@ export function FitText({ text, className = '', max = 480 }: { text: string; cla
     ro.observe(b)
     void document.fonts?.ready.then(fit)
     return () => ro.disconnect()
-  }, [text, max])
+  }, [text, max, wrapLongWords])
 
   return (
     <div className="fit" ref={box}>
