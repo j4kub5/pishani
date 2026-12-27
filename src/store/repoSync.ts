@@ -14,6 +14,9 @@ export function createRepoSync(deps:SyncDeps){
   const listeners=new Set<()=>void>()
   let status:SyncState={busy:false,key:null,failure:null}
   let generation=0,controller:AbortController|null=null
+  // A failed persistence write must never turn a known quota response into a retry storm.
+  let volatileRetryNotBefore=0
+  const rateLimited=()=>Math.max(volatileRetryNotBefore,store.get().retryNotBefore??0)>now()
   function publish(next:SyncState){status=next;for(const fn of listeners)fn()}
   const available=()=>safe()&&online()&&!store.blocked&&!store.hasExternalChange()
   const current=(key:string)=>store.get().sources.find(s=>s.key===key)
@@ -38,7 +41,7 @@ export function createRepoSync(deps:SyncDeps){
       claimed=await lock(()=>{
         if(stopped(run)||!available())return undefined
         const e=store.get(),t=now(),s=current(key)
-        if(!s||(e.retryNotBefore!==null&&e.retryNotBefore>t)||!eligible(s,manual,t))return undefined
+        if(!s||rateLimited()||!eligible(s,manual,t))return undefined
         claimToken=token()
         const next={...s,lastAttemptAt:t,lease:{token:claimToken,expiresAt:t+LEASE}}
         store.commit({...e,sources:e.sources.map(x=>x.key===key?next:x),retryNotBefore:null})
@@ -70,6 +73,8 @@ export function createRepoSync(deps:SyncDeps){
     }catch(e){
       failure=timedOut?{kind:'timeout',message:'Synchronization timed out.'}:stopped(run)||c.signal.aborted||!safe()||!online()?{kind:'cancelled',message:'Synchronization cancelled.'}:toSyncFailure(e)
       outcome=failure.kind==='cancelled'?'cancelled':'failed'
+      const retry=failure.retryNotBefore
+      if(retry!==undefined)volatileRetryNotBefore=Math.max(volatileRetryNotBefore,retry)
       try{
         await lock(()=>{
           const e=store.get(),s=current(key)
@@ -78,7 +83,7 @@ export function createRepoSync(deps:SyncDeps){
           store.commit({...e,retryNotBefore:retry===undefined?e.retryNotBefore:Math.max(e.retryNotBefore??0,retry),
             sources:e.sources.map(x=>x.key===key?{...x,lease:null,failure}:x)})
         })
-      }catch(e){failure=storageFailure(e)}
+      }catch(e){failure={...storageFailure(e),...(retry!==undefined?{retryNotBefore:retry}:{} )}}
       publish({busy:true,key,failure})
       return outcome
     }finally{
@@ -87,19 +92,19 @@ export function createRepoSync(deps:SyncDeps){
     }
   }
   async function syncOne(key:string,manual=false):Promise<SyncOutcome>{
-    if(status.busy)return 'skipped'
+    if(status.busy||rateLimited())return 'skipped'
     const run=++generation
     publish({busy:true,key,failure:null})
     try{return await perform(key,manual,run)}
     finally{publish({...status,busy:false})}
   }
   async function syncAll(manual=false):Promise<void>{
-    if(status.busy)return
+    if(status.busy||rateLimited())return
     const run=++generation
     publish({busy:true,key:null,failure:null})
     try{
       for(const s of [...store.get().sources]){
-        if(stopped(run)||!available()||(store.get().retryNotBefore??0)>now())break
+        if(stopped(run)||!available()||rateLimited())break
         await perform(s.key,manual,run)
         if(status.failure?.kind==='rate-limit'||status.failure?.kind==='stale')break
       }
