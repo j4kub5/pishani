@@ -137,7 +137,7 @@ try {
   // Exercise the approved visible-decks UX against the actual persisted local
   // and retained repository fixture data. No network needed for MIX.
   await a.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})
-  await a.wait(`!!document.querySelector('[aria-label="Show built-in decks"]')`,'visibility setting')
+  await a.click('← Decks');await a.wait(home,'home before changing visibility')
   await a.js(`document.querySelector('button[aria-label="Settings"]').click()`)
   await a.wait(`!!document.querySelector('[aria-label="Show built-in decks"]')`,'visibility setting')
   await a.js(`document.querySelector('[aria-label="Show built-in decks"] button:last-child').click()`)
