@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RoundSpec } from '../App'
 import { deckById, reservedDeckIds, type PlayableDeck } from '../data'
 import { hasQuiz } from '../data/quiz'
 import { useBack } from '../lib/back'
 import { canTilt, isTouch, requestMotion } from '../lib/platform'
-import { DURATIONS, CZOLKO_SECONDS, CZOLKO_COUNT, QUIZ_COUNTS, QUIZ_SECONDS, store, type Mode, type Settings } from '../store/storage'
+import { DURATIONS, CZOLKO_SECONDS, CZOLKO_COUNT, QUIZ_COUNTS, QUIZ_SECONDS, store, type Mode, type Settings, type WordControl } from '../store/storage'
 import { useSave } from '../store/useStore'
 import { CloseIcon, FlameIcon } from '../ui/Icons'
 
@@ -97,8 +97,16 @@ export function SetupSheet({
     setCustom(false)
     setStep(next)
   }
+  // A control explicitly chosen in this questionnaire takes precedence over
+  // the other format's remembered control. Without an explicit choice, the
+  // two formats keep their independent remembered preferences.
+  const chosenControl = useRef<WordControl | null>(null)
+
   /** Save a choice, then advance — recomputing the path, since choices change it. */
   function choose(patch: Partial<Settings>, from: Step) {
+    if (patch.mode === 'tilt' || patch.mode === 'swipe') chosenControl.current = patch.mode
+    else if (patch.mode === 'quiz') chosenControl.current = null
+    if (patch.gameFormat && chosenControl.current) patch = { ...patch, mode: chosenControl.current }
     store.updateSettings(patch)
     const s = { ...store.get().settings }
     const path = pathFor((patch.mode ?? mode) === 'quiz', s.quizPlayers === 'solo')
