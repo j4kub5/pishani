@@ -52,12 +52,12 @@ export function deckFromText(title: string, tag: string, blurb: string, text: st
   return normalizeDeck({ id: 'custom-' + crypto.randomUUID(), title, tag, blurb, words: text.split(/\r?\n/) }, reserved)
 }
 
-export async function fetchDeck(url: string, reserved: ReadonlySet<string>, get: typeof fetch = fetch, options: {signal?:AbortSignal;budget?:{remaining:number};cache?:RequestCache} = {}): Promise<Deck> {
+export async function fetchDeck(url: string, reserved: ReadonlySet<string>, get: typeof fetch = fetch): Promise<Deck> {
   let address: URL
   try { address = new URL(url.trim()) } catch { throw new Error('Enter a valid HTTPS JSON URL.') }
   if (address.protocol !== 'https:' || address.username || address.password) throw new Error('Use an HTTPS URL without credentials.')
   try {
-    const {text}=await requestUtf8(address.href,{...options,get,maxBytes:MAX_DECK_BYTES})
+    const {text}=await requestUtf8(address.href,{get,maxBytes:MAX_DECK_BYTES})
     return parseDeck(text,reserved)
   }catch(e){
     if(e instanceof RepoRequestError && e.failure.kind==='invalid' && e.message.startsWith('Download exceeds byte limit'))throw new Error('JSON file exceeds 1 MB.')

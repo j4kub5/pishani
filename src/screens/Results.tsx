@@ -25,7 +25,7 @@ export function Results({
 
   return (
     <div className="screen">
-      <main className={`results${deck.id !== MIX_ID && reservedDeckIds.has(deck.id) ? "" : " custom-deck-results"}`}>
+      <main className={`results${czolko ? " czolko-results" : ""}${deck.id !== MIX_ID && reservedDeckIds.has(deck.id) ? "" : " custom-deck-results"}`}>
         <div className="section-label mono">
           Round over — {czolko && 'Czółko · '}{deck.title} · {deck.tag}
         </div>

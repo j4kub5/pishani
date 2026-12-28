@@ -23,7 +23,7 @@ Upstream: [Original web game](https://saqlainap.github.io/pishani/) · [Original
 
 ## Custom word decks
 
-Create, import, export and manage your own word decks in the PWA. See [the custom deck guide](docs/custom-decks.md).
+Create, import, export and manage your own word decks in the PWA. New installs subscribe to the Polish [Pishani Decks](https://github.com/j4kub5/pishani-decks) collection and hide the original shelves by default. Choose Classic (a round timer) or Czółko (up to 10 cards, a fresh timer for each). See [the custom deck guide](docs/custom-decks.md).
 
 ## How to play
 
@@ -75,7 +75,7 @@ In tilt mode the countdown starts by itself once the phone is held upright on a 
 
 Most decks have around 500 cards, most popular first. Movies · Indian and Bangalore are collections: tap one and choose a section, or play **All** of them shuffled together. Countries is the exception: it has every UN member state plus Vatican City.
 
-**MIX** shuffles every deck into one pile. Each deck uses a shuffle bag, so you won't see a word again until you've gone through the whole deck, even across rounds.
+**MIX** shuffles the distinct words of all visible word decks, including custom and synchronized decks. Word games use a shuffle bag that prioritizes unseen words across rounds and starts a new cycle when exhausted.
 
 ## Design: Montgomery brutalism
 

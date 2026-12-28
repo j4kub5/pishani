@@ -92,7 +92,6 @@ export function DeckManager({ onBack, repositorySync }: { onBack: () => void; re
     }
   }
 
-
   return (
     <div className="screen">
       <main className="deck-manager">

@@ -1864,3 +1864,10 @@ button.slab.dialog:active {
 .flood.timeout { background: #555; color: white; }
 .word-list li.timeout .n { color: var(--muted, currentColor); }
 .timeout-label { font-size: 0.7em; }
+
+/* A fraction (10/10) is wider than a Classic score. */
+.czolko-results .big-score { font-size: clamp(56px, 19vw, 200px); white-space: nowrap; }
+@media (max-width: 480px) {
+  .czolko-results .results-hero { grid-template-columns: minmax(0, 1fr); }
+  .czolko-results .stamp { position: static; justify-self: end; }
+}

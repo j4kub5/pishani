@@ -45,9 +45,9 @@ export function Round({
     const bag = buildQueue(deck.words, previous)
     // Keep seen words outside today's visible pool; reset only this pool's cycle.
     const pool = new Set(deck.words)
-    return { queue: czolko ? [...new Set(bag.queue)].slice(0, CZOLKO_COUNT) : bag.queue, seenBase: deck.id === MIX_ID || czolko
+    return { queue: czolko ? [...new Set(bag.queue)].slice(0, CZOLKO_COUNT) : bag.queue, seenBase: deck.id === MIX_ID
       ? [...previous.filter(w => !pool.has(w)), ...bag.seen]
-      : undefined }
+      : bag.seen }
   })
   const [round, setRound] = useState<RoundState>(() => startRound(bag.queue))
   const [phase, setPhase] = useState<Phase>('ready')
