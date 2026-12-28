@@ -224,14 +224,15 @@ export function Round({
   }, [decide, beginCountdown])
 
   // Swipe works in every mode — it's the fallback when there's no sensor.
-  const drag = useRef<{ x: number; y: number; t: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; t: number; index: number } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
-    drag.current = { x: e.clientX, y: e.clientY, t: performance.now() }
+    if (czolko && (live.current.phase !== 'play' || live.current.flash)) return
+    drag.current = { x: e.clientX, y: e.clientY, t: performance.now(), index: live.current.round.index }
   }
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current
     drag.current = null
-    if (!d) return
+    if (!d || (czolko && d.index !== live.current.round.index)) return
     const v = classifySwipe(e.clientX - d.x, e.clientY - d.y, performance.now() - d.t)
     if (v) decide(v)
   }
