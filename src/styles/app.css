@@ -1857,3 +1857,10 @@ button.slab.dialog:active {
     transition-duration: 1ms !important;
   }
 }
+
+/* Czółko uses the existing stage and feedback overlay. */
+.czolko-progress { position: absolute; top: 0; left: 0; right: 0; height: 5px; background: var(--line); }
+.czolko-progress > span { display: block; height: 100%; background: var(--red); }
+.flood.timeout { background: #555; color: white; }
+.word-list li.timeout .n { color: var(--muted, currentColor); }
+.timeout-label { font-size: 0.7em; }

@@ -1,4 +1,5 @@
-import type { Sensitivity, Verdict } from '../game/tilt'
+import type { Sensitivity } from '../game/tilt'
+import type { Answer } from '../game/round'
 
 /**
  * v0 persistence: the state lives in memory while the app runs and is
@@ -6,6 +7,8 @@ import type { Sensitivity, Verdict } from '../game/tilt'
  * No database — there is nothing here that needs one.
  */
 export type Mode = 'tilt' | 'swipe' | 'quiz'
+export type GameFormat = 'classic' | 'czolko'
+export type WordControl = 'tilt' | 'swipe'
 export type QuizStyle = 'mcq' | 'reveal'
 export type QuizPlayers = 'group' | 'solo'
 export type Theme = 'system' | 'light' | 'dark'
@@ -16,6 +19,10 @@ export interface Settings {
   sensitivity: Sensitivity
   mode: Mode
   seconds: number
+  gameFormat: GameFormat
+  classicControl: WordControl
+  czolkoControl: WordControl
+  czolkoSeconds: number
   theme: Theme
   /** Quiz mode: four options, or the question alone with the answer revealed. */
   quizStyle: QuizStyle
@@ -36,6 +43,7 @@ export interface RoundRecord {
   seconds: number
   score: number
   shown: number
+  format?: GameFormat
   at: number
 }
 
@@ -43,6 +51,7 @@ export interface SaveData {
   v: 0
   settings: Settings
   best: Record<string, number>
+  czolkoBest: Record<string, number>
   history: RoundRecord[]
   /** Words already shown per deck — drives the no-repeat shuffle bag. */
   seen: Record<string, string[]>
@@ -51,6 +60,8 @@ export interface SaveData {
 export const STORAGE_NAME = 'pishani:v0'
 export const HISTORY_LIMIT = 20
 export const DURATIONS = [30, 60, 90, 120] as const
+export const CZOLKO_SECONDS = [10, 15, 20, 30, 45, 60] as const
+export const CZOLKO_COUNT = 10
 export const QUIZ_SECONDS = [5, 10, 15, 20] as const
 export const QUIZ_COUNTS = [10, 15, 20, 25] as const
 
@@ -60,6 +71,10 @@ export const DEFAULT_SETTINGS: Settings = {
   sensitivity: 'med',
   mode: 'tilt',
   seconds: 60,
+  gameFormat: 'classic',
+  classicControl: 'tilt',
+  czolkoControl: 'tilt',
+  czolkoSeconds: 30,
   theme: 'system',
   quizStyle: 'mcq',
   quizSeconds: 15,
@@ -70,7 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 export function freshData(): SaveData {
-  return { v: 0, settings: { ...DEFAULT_SETTINGS }, best: {}, history: [], seen: {} }
+  return { v: 0, settings: { ...DEFAULT_SETTINGS }, best: {}, czolkoBest: {}, history: [], seen: {} }
 }
 
 /** Parse whatever is in storage; anything unexpected falls back to defaults. */
@@ -83,6 +98,10 @@ export function parse(raw: string | null): SaveData {
     const s = { ...DEFAULT_SETTINGS, ...savedSettings }
     if (!['low', 'med', 'high'].includes(s.sensitivity)) s.sensitivity = 'med'
     if (!['tilt', 'swipe', 'quiz'].includes(s.mode)) s.mode = 'tilt'
+    s.gameFormat = s.gameFormat === 'czolko' ? 'czolko' : 'classic'
+    s.classicControl = savedSettings.classicControl === 'swipe' || savedSettings.classicControl === 'tilt' ? savedSettings.classicControl : s.mode === 'swipe' ? 'swipe' : 'tilt'
+    s.czolkoControl = s.czolkoControl === 'swipe' ? 'swipe' : 'tilt'
+    if (!CZOLKO_SECONDS.includes(s.czolkoSeconds as (typeof CZOLKO_SECONDS)[number])) s.czolkoSeconds = 30
     if (s.quizStyle !== 'mcq' && s.quizStyle !== 'reveal') s.quizStyle = 'mcq'
     if (!QUIZ_SECONDS.includes(s.quizSeconds as (typeof QUIZ_SECONDS)[number])) s.quizSeconds = 15
     if (s.quizPlayers !== 'group' && s.quizPlayers !== 'solo') s.quizPlayers = 'group'
@@ -95,6 +114,7 @@ export function parse(raw: string | null): SaveData {
       v: 0,
       settings: s,
       best: isRecord(d.best) ? d.best : {},
+      czolkoBest: isRecord(d.czolkoBest) ? d.czolkoBest : {},
       history: Array.isArray(d.history) ? d.history.slice(0, HISTORY_LIMIT) : [],
       seen: isRecord(d.seen) ? d.seen : {},
     }
@@ -135,7 +155,12 @@ export function createStore(backing: Pick<Storage, 'getItem' | 'setItem'> | null
       return () => listeners.delete(l)
     },
     updateSettings(patch: Partial<Settings>) {
-      commit({ ...data, settings: { ...data.settings, ...patch } })
+      const settings = { ...data.settings, ...patch }
+      if (patch.mode === 'tilt' || patch.mode === 'swipe') {
+        if (settings.gameFormat === 'czolko') settings.czolkoControl = patch.mode
+        else settings.classicControl = patch.mode
+      }
+      commit({ ...data, settings })
     },
     setSeen(deckId: string, seen: string[]) {
       return commit({ ...data, seen: { ...data.seen, [deckId]: seen } })
@@ -150,13 +175,14 @@ export function createStore(backing: Pick<Storage, 'getItem' | 'setItem'> | null
       return commit({ ...data, seen: { ...data.seen, [deckId]: [] } })
     },
     /** Records a finished round. Returns true if it set a new best. */
-    recordRound(rec: RoundRecord, shownWords: { word: string; verdict: Verdict }[], seenBase?: string[]): boolean {
-      const prev = data.best[rec.deckId] ?? 0
+    recordRound(rec: RoundRecord, shownWords: Answer[], seenBase?: string[]): boolean {
+      const bestKey = rec.format === 'czolko' ? 'czolkoBest' : 'best'
+      const prev = data[bestKey][rec.deckId] ?? 0
       const isBest = rec.score > prev
       const seen = [...new Set([...(seenBase ?? data.seen[rec.deckId] ?? []), ...shownWords.map((a) => a.word)])]
       commit({
         ...data,
-        best: isBest ? { ...data.best, [rec.deckId]: rec.score } : data.best,
+        [bestKey]: isBest ? { ...data[bestKey], [rec.deckId]: rec.score } : data[bestKey],
         history: [rec, ...data.history].slice(0, HISTORY_LIMIT),
         seen: { ...data.seen, [rec.deckId]: seen },
       })

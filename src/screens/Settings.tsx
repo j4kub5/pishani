@@ -135,7 +135,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
                         {d ? `${d.title} · ${d.tag}` : h.deckId}
                       </td>
                       <td>
-                        {h.mode} {h.seconds}s
+                        {h.mode === 'quiz' ? 'Quiz' : h.format === 'czolko' ? 'Czółko' : 'Classic'} · {h.mode} {h.seconds}s{h.format === 'czolko' && '/card'}
                       </td>
                       <td>{h.score}</td>
                     </tr>
@@ -152,6 +152,9 @@ export function Settings({ onBack }: { onBack: () => void }) {
             One player holds the phone on their forehead, screen facing out. Everyone else shouts clues,
             acts, hums — anything but saying the word. Tilt mode: nod down if you got it, look up to
             pass. Swipe mode: swipe down for correct, up to pass. Most correct before the buzzer wins.
+          </p>
+          <p className="prose" style={{ marginTop: 12 }}>
+            Czółko: guess up to ten unique cards, each with its own timer. A timeout scores zero and advances automatically.
           </p>
           <p className="prose" style={{ marginTop: 12 }}>
             Quiz mode: put the phone in the middle. A question appears, the clock ticks down, and the

@@ -43,6 +43,7 @@ function toggleTheme() {
 
 export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: { onStart: (s: RoundSpec) => void; onSettings: () => void; onManageDecks: () => void; onSetupOpenChange?: (open: boolean) => void }) {
   const save = useSave()
+  const best = save.settings.gameFormat === 'czolko' ? save.czolkoBest : save.best
   const externalChange = useExternalDeckChange()
   const customDecks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
   useRepoDecks()
@@ -103,7 +104,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
           <div className="decks">
             {customDecks.map((d, i) => (
               <DeckSlab key={d.id} deck={playableCustomDeck(d)} index={DECKS.length + QUIZ_ONLY.length + 2 + i}
-                best={save.best[d.id]} onPick={pick} custom />
+                best={best[d.id]} onPick={pick} custom />
             ))}
             <button className="slab deck tone-paper" onClick={onManageDecks}>
               <span className="deck-title">+ Add / manage decks</span>
@@ -119,7 +120,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
                 <div className="decks">
                   {group.map(({entry, index}) => (
                     <DeckSlab key={entry.gameId} deck={playableRepoDeck(entry)} index={index}
-                      best={save.best[entry.gameId]} onPick={pick} custom repoEntry={entry} />
+                      best={best[entry.gameId]} onPick={pick} custom repoEntry={entry} />
                   ))}
                 </div>
               </section>
@@ -128,7 +129,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
         </section>
 
         {mix.words.length > 0 && <div className="decks mix-row" style={{ '--i': 1 } as React.CSSProperties}>
-          <DeckSlab deck={mix} index={1} best={save.best[MIX.id]} onPick={pick} />
+          <DeckSlab deck={mix} index={1} best={best[MIX.id]} onPick={pick} />
         </div>}
 
         {save.settings.showBuiltInDecks && SHELVES.map((shelf, n) => (
@@ -137,7 +138,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
             <div className="decks">
               {shelf.ids.map((id) => {
                 const d = byId.get(id)!
-                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={save.best[id]} onPick={pick} />
+                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={best[id]} onPick={pick} />
               })}
             </div>
           </section>

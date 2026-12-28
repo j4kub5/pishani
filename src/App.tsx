@@ -3,7 +3,7 @@ import { SECTIONS, MIX_ID, deckById } from './data'
 import { quizFor } from './data/quiz'
 import { buildQuiz, type QuizCard } from './game/quiz'
 import type { Answer } from './game/round'
-import { store, type Mode, type QuizStyle } from './store/storage'
+import { store, type Mode, type QuizStyle, type GameFormat } from './store/storage'
 import { Quiz } from './screens/Quiz'
 import { QuizDone } from './screens/QuizDone'
 import { Home } from './screens/Home'
@@ -18,7 +18,8 @@ import { useRepoSync } from './store/useRepoSync'
 export interface RoundSpec {
   deckId: string
   mode: Mode
-  /** Round length for tilt/swipe; seconds per question for quiz. */
+  format?: GameFormat
+  /** Classic round length; seconds per card/question for Czółko/Quiz. */
   seconds: number
   quizStyle?: QuizStyle
   /** Questions per quiz. */
