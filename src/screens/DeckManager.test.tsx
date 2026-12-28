@@ -310,3 +310,22 @@ it('Czółko does not let a swipe started on an expired card answer the next car
   expect(done.mock.calls[0][0].map((a:{verdict:string})=>a.verdict)).toEqual(['timeout','pass'])
  }finally{await render(null);vi.useRealTimers()}
 })
+
+it('Classic starts a fresh persisted shuffle cycle after a fully seen deck',async()=>{
+ const before=store.get().seen[deck.id]??[]
+ vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+ try{
+  customDeckStore.save({...deck,words:['FIRST','SECOND']})
+  store.updateSettings({sound:false,vibration:false})
+  store.setSeen(deck.id,['FIRST','SECOND'])
+  const done=vi.fn()
+  await render(<Round spec={{deckId:deck.id,mode:'swipe',seconds:1}} onQuit={()=>{}} onDone={done}/>)
+  await click(host.querySelector<HTMLElement>('.stage')!)
+  await act(async()=>{await vi.advanceTimersByTimeAsync(3000)})
+  const word=host.querySelector('.fit-text')?.textContent
+  await click(button('Correct'))
+  await act(async()=>{await vi.advanceTimersByTimeAsync(2600)})
+  expect(done).toHaveBeenCalledTimes(1)
+  expect(store.get().seen[deck.id]).toEqual([word])
+ }finally{await render(null);vi.useRealTimers();store.setSeen(deck.id,before)}
+})

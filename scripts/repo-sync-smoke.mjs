@@ -199,4 +199,22 @@ try {
   const cz=await current(a)
   assert.equal(cz.best.mix,3);assert.equal(cz.czolkoBest.mix,1);assert.equal(cz.history[0].format,'czolko')
   console.log('PASS: offline Czółko short MIX, automatic timeout, fresh clock, pass/correct and isolated best score')
+  // Longest score must fit at 320px. Seed a ten-card local deck and play it offline.
+  const ten={...local,id:'review-ten',title:'Ten cards',words:Array.from({length:10},(_,i)=>'Word '+i)}
+  await a.js('localStorage.setItem('+JSON.stringify(localKey)+',JSON.stringify('+JSON.stringify([local,ten])+'))')
+  await a.send('Page.reload');await a.wait(home,'home with ten-card deck')
+  await a.click('Ten cards');await a.click('Start')
+  await a.wait('!!document.querySelector(".stage.tone-concrete")','ten-card ready')
+  await a.js('document.querySelector(".stage.tone-concrete").click()')
+  await a.wait('!!document.querySelector(".fit-text")','ten-card playing')
+  for(let i=1;i<=10;i++){
+    await a.click('Correct')
+    if(i<10)await a.wait('!document.querySelector(".flood") && document.querySelector(".word-index").textContent.includes('+JSON.stringify(String(i+1).padStart(2,'0')+'/10')+')','ten-card next')
+  }
+  await a.wait('!!document.querySelector(".results")','ten-card results')
+  await a.metrics(320,640)
+  await a.wait('document.documentElement.clientWidth===320','320px viewport')
+  assert.equal(await a.js('document.querySelector(".big-score").textContent'),'10/10')
+  assert.equal(await a.js('(()=>{const hero=document.querySelector(".results-hero"),score=document.querySelector(".big-score"),r=score.getBoundingClientRect(),h=hero.getBoundingClientRect();return r.left>=h.left-8&&r.right<=h.right+1&&hero.scrollWidth<=hero.clientWidth+1})()'),true,'10/10 results fit narrow viewport')
+  console.log('PASS: Czółko ten-card results fit 320px')
 } finally {a.close();b.close()}
