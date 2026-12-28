@@ -289,3 +289,24 @@ it('shows distinct Timeout and Pass results for Czółko',async()=>{
  expect(host.textContent).toContain('1 timeout')
  expect(host.querySelector('.word-list li.timeout')).not.toBeNull()
 })
+
+it('Czółko does not let a swipe started on an expired card answer the next card',async()=>{
+ vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+ try{
+  customDeckStore.save({...deck,words:['A','B']})
+  store.updateSettings({sound:false,vibration:false})
+  const done=vi.fn()
+  await render(<Round spec={{deckId:deck.id,mode:'swipe',seconds:10,format:'czolko'}} onQuit={()=>{}} onDone={done}/>)
+  await click(host.querySelector<HTMLElement>('.stage')!)
+  await act(async()=>{await vi.advanceTimersByTimeAsync(12900)})
+  const stage=host.querySelector<HTMLElement>('.stage.play')!
+  // MouseEvent carries the same coordinates as a pointer event in jsdom.
+  await act(async()=>{stage.dispatchEvent(new MouseEvent('pointerdown',{bubbles:true,clientX:50,clientY:20}))})
+  await act(async()=>{await vi.advanceTimersByTimeAsync(520)})
+  expect(host.querySelector('.word-index')?.textContent).toContain('02/02')
+  await act(async()=>{stage.dispatchEvent(new MouseEvent('pointerup',{bubbles:true,clientX:50,clientY:150}))})
+  expect(host.querySelector('.flood')).toBeNull()
+  await click(button('Pass'));await act(async()=>{await vi.advanceTimersByTimeAsync(1920)})
+  expect(done.mock.calls[0][0].map((a:{verdict:string})=>a.verdict)).toEqual(['timeout','pass'])
+ }finally{await render(null);vi.useRealTimers()}
+})
