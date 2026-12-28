@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {customDeckStore,repoDeckStore,deckById,playableRepoDeck,MIX,QUIZ_ONLY} from '../index'
+import {customDeckStore,repoDeckStore,deckById,playableRepoDeck,MIX,QUIZ_ONLY,visibleMix} from '../index'
 import {createCustomDeckStore,CUSTOM_DECKS_KEY} from '../../store/customDeckStore'
 import {createRepoDeckStore,REPO_DECKS_KEY} from '../../store/repoDeckStore'
 import {parseSource,sourceKey,gameId} from './identity'
@@ -29,7 +29,7 @@ describe('repository and manual deck compatibility',()=>{
       expect(deckById(a.entry.gameId)).toEqual(playableRepoDeck(a.entry))
       expect(deckById(b.entry.gameId)?.id).toBe(b.entry.gameId)
       expect(deckById(a.entry.gameId)?.quizOnly).not.toBe(true)
-      expect(MIX.words).toEqual(mix);expect(deckById('mix')?.words).toEqual([...new Set([...mix,...deck.words])]);expect(deckById(QUIZ_ONLY[0].id)).toBe(QUIZ_ONLY[0])
+      expect(MIX.words).toEqual(mix);expect(deckById('mix')?.words).toEqual(deck.words);expect(visibleMix(true).words).toEqual([...new Set([...mix,...deck.words])]);expect(deckById(QUIZ_ONLY[0].id)).toBe(QUIZ_ONLY[0])
       expect(localStorage.getItem(CUSTOM_DECKS_KEY)).toBe(localRaw)
       expect(localStorage.getItem('pishani:v0')).toBe(original)
       expect(parseDeck(serializeDeck(a.entry.deck),new Set())).toEqual(deck)

@@ -164,6 +164,7 @@ describe('Deck Manager UI', () => {
 })
 
 it('hides and restores all original shelves without hiding local decks or nonempty MIX', async () => {
+  store.updateSettings({showBuiltInDecks:true})
   customDeckStore.save(deck)
   await render(<App />)
   expect(host.querySelector('[aria-label="Quizmaster only"]')).not.toBeNull()

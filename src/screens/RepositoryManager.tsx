@@ -3,13 +3,12 @@ import {repoDeckStore} from '../data'
 import type {RepoDeckStore} from '../store/repoDeckStore'
 import type {RepoSync} from '../store/repoSync'
 import {withDeckWrite} from '../store/customDeckStore'
-import {parseSource,sourceKey} from '../data/repository/identity'
+import {parseSource,sourceKey,DEFAULT_REPOSITORY} from '../data/repository/identity'
 import type {Entry} from '../data/repository/types'
 import {RepoDeckStatus} from '../ui/RepoDeckStatus'
 import {downloadDeck,downloadJson} from '../ui/downloadDeck'
 import './repositoryManager.css'
 export type RepositoryManagerProps={cache?:RepoDeckStore;sync:RepoSync;lock?:<T>(fn:()=>T)=>Promise<T>;externalChange?:boolean;canWrite?:boolean;now?:()=>number}
-const DEFAULT_REPOSITORY=parseSource('j4kub5/pishani-decks')
 const stamp=(t:number|null)=>t===null?'Never':new Date(t).toLocaleString()
 const message=(e:unknown)=>e instanceof Error?e.message:'Repository operation failed.'
 export function RepositoryManager({cache=repoDeckStore,sync,lock=withDeckWrite,externalChange=false,canWrite=!!navigator.locks,now=Date.now}:RepositoryManagerProps){

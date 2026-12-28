@@ -140,6 +140,17 @@ export function createRepoDeckStore(backing:Backing|null,opts:RepoStoreOptions) 
     ready,get:()=>current,subscribe(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn)}},
     get blocked(){return pending||!!error},get error(){return error},
     hasExternalChange,recoveryRaw:()=>snapshot,conflicts:()=>current.entries.filter(collision),playable:()=>current.entries.filter(e=>!collision(e)),
+    /** Seed only a never-initialized cache. A persisted empty envelope is an opt-out. */
+    async initializeDefault(c:SourceConfig,lock:<T>(fn:()=>T)=>Promise<T>){
+      await ready
+      if(error||snapshot!==null||!backing||hasExternalChange()||opts.localStale())return
+      const k=await sourceKey(c)
+      await lock(()=>{
+        if(snapshot!==null||hasExternalChange()||opts.localStale())return
+        const s:Source={...c,key:k,auto:true,lastAttemptAt:null,lastSuccessAt:null,lastSuccessfulCommit:null,lease:null,failure:null,summary:null}
+        commit({...current,sources:[s]})
+      })
+    },
     add(c:SourceConfig,k:string,auto:boolean,reconnect=false){
       writable()
       if(current.entries.some(e=>e.sourceKey===k&&e.status==='disconnected')&&!reconnect)fail('Confirm reconnect first.')

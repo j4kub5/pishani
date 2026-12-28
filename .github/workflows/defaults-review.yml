@@ -1,0 +1,24 @@
+name: Defaults review (no deploy)
+on:
+  push:
+    branches: [feat/custom-decks]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Browser regression
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          google-chrome --headless=new --no-sandbox --disable-dev-shm-usage --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 --user-data-dir="$(mktemp -d)" about:blank > /tmp/chrome.log 2>&1 &
+          node scripts/repo-sync-smoke.mjs

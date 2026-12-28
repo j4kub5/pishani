@@ -29,6 +29,8 @@ export function parseSource(repoInput: string, branch = 'main', directory = 'dec
   return { owner, repo, branch, directory: dir }
 }
 
+export const DEFAULT_REPOSITORY = parseSource('j4kub5/pishani-decks')
+
 async function digest(tuple: string[]): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(tuple)))
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { parseSource, sourceKey, gameId } from '../data/repository/identity'
+import { parseSource, sourceKey, gameId, DEFAULT_REPOSITORY } from '../data/repository/identity'
 import type { Entry, Envelope } from '../data/repository/types'
 import { createRepoDeckStore, emptyEnvelope, REPO_DECKS_KEY } from './repoDeckStore'
 const sha = 'a'.repeat(40)
@@ -104,4 +104,33 @@ describe('repository cache',()=>{
   it('unavailable storage is read-only',async()=>{
     const s=createRepoDeckStore(null,opts());await s.ready;const f=await fixture();expect(s.blocked).toBe(true);expect(()=>s.add(f.config,f.key,true)).toThrow()
   })
+})
+
+describe('initial Polish repository subscription',()=>{
+ const lock=async<T,>(fn:()=>T)=>fn()
+ it('seeds once, preserves unrelated data, and remembers opt-out even without cached decks',async()=>{
+  const b=backing({'pishani:v0':'stats','pishani:custom-decks:v1':'local'}),s=createRepoDeckStore(b,opts())
+  await Promise.all([s.initializeDefault(DEFAULT_REPOSITORY,lock),s.initializeDefault(DEFAULT_REPOSITORY,lock)])
+  expect(s.get().sources).toHaveLength(1)
+  expect(s.get().sources[0]).toMatchObject({...DEFAULT_REPOSITORY,auto:true,key:await sourceKey(DEFAULT_REPOSITORY),lastAttemptAt:null})
+  expect(b.setItem).toHaveBeenCalledTimes(1)
+  const re=createRepoDeckStore(b,opts());await re.initializeDefault(DEFAULT_REPOSITORY,lock)
+  expect(re.get()).toEqual(s.get());expect(b.setItem).toHaveBeenCalledTimes(1)
+  re.disconnect(re.get().sources[0].key)
+  const off=createRepoDeckStore(b,opts());await off.initializeDefault(DEFAULT_REPOSITORY,lock)
+  expect(off.get().sources).toEqual([]);expect(b.setItem).toHaveBeenCalledTimes(2)
+  expect(b.getItem('pishani:v0')).toBe('stats');expect(b.getItem('pishani:custom-decks:v1')).toBe('local')
+ })
+ it('never modifies a prior cache, corrupt storage or stale snapshot',async()=>{
+  const {b,s}=await populated()
+  const raw=b.getItem(REPO_DECKS_KEY)
+  const re=createRepoDeckStore(b,opts());await re.initializeDefault(DEFAULT_REPOSITORY,lock)
+  expect(re.get()).toEqual(s.get());expect(b.getItem(REPO_DECKS_KEY)).toBe(raw)
+  const corrupt=backing({[REPO_DECKS_KEY]:'{broken'})
+  await createRepoDeckStore(corrupt,opts()).initializeDefault(DEFAULT_REPOSITORY,lock)
+  expect(corrupt.setItem).not.toHaveBeenCalled()
+  const fresh=backing(),a=createRepoDeckStore(fresh,opts()),c=createRepoDeckStore(fresh,opts())
+  await Promise.all([a.ready,c.ready]);await a.initializeDefault(DEFAULT_REPOSITORY,lock)
+  await c.initializeDefault(DEFAULT_REPOSITORY,lock);expect(fresh.setItem).toHaveBeenCalledTimes(1)
+ })
 })

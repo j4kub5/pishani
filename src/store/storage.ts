@@ -66,7 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quizCount: 10,
   quizPlayers: 'group',
   setupSeen: false,
-  showBuiltInDecks: true,
+  showBuiltInDecks: false,
 }
 
 export function freshData(): SaveData {
@@ -87,7 +87,7 @@ export function parse(raw: string | null): SaveData {
     if (!QUIZ_SECONDS.includes(s.quizSeconds as (typeof QUIZ_SECONDS)[number])) s.quizSeconds = 15
     if (s.quizPlayers !== 'group' && s.quizPlayers !== 'solo') s.quizPlayers = 'group'
     s.setupSeen = s.setupSeen === true
-    s.showBuiltInDecks = typeof savedSettings.showBuiltInDecks === 'boolean' ? savedSettings.showBuiltInDecks : showBuiltInQuizzes !== false
+    s.showBuiltInDecks = typeof savedSettings.showBuiltInDecks === 'boolean' ? savedSettings.showBuiltInDecks : typeof showBuiltInQuizzes === 'boolean' ? showBuiltInQuizzes : DEFAULT_SETTINGS.showBuiltInDecks
     if (!QUIZ_COUNTS.includes(s.quizCount as (typeof QUIZ_COUNTS)[number])) s.quizCount = 10
     if (!['system', 'light', 'dark'].includes(s.theme)) s.theme = 'system'
     if (!DURATIONS.includes(s.seconds as (typeof DURATIONS)[number])) s.seconds = 60
