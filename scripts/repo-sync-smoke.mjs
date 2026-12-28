@@ -80,6 +80,12 @@ try {
   await a.click('← Decks');await a.wait(home,'grouped home')
   assert.equal(await a.js('document.querySelector("main.home > .shelf").getAttribute("aria-label")'), 'My decks')
   assert.equal(await a.js('document.querySelectorAll(".repo-shelf button").length'),2)
+  for(const width of [320,1100]){
+    await a.metrics(width,640)
+    await a.wait('(()=>{const row=document.querySelector(".mix-row"),shelf=document.querySelector("section[aria-label=\\\"My decks\\\"]");if(!row||!shelf)return false;const margin=parseFloat(getComputedStyle(row).marginTop),gap=row.getBoundingClientRect().top-shelf.getBoundingClientRect().bottom;return margin>=16&&margin<=24&&gap>=15&&gap<=25})()','MIX gap at '+width+'px')
+  }
+  await a.metrics(320,640)
+  console.log('PASS: responsive MIX spacing on mobile and desktop')
   assert.equal(await a.js('(()=>{const s=[...document.querySelectorAll(".repo-shelf button")].find(b=>b.textContent.includes("Geografia Polski"));const r=s.getBoundingClientRect();return s.scrollWidth<=s.clientWidth+1&&[...s.querySelectorAll(".deck-title,.repo-deck-status")].every(t=>t.scrollWidth<=t.clientWidth+1&&t.getBoundingClientRect().right<=r.right+1)})()'),true,'long title and provenance fit')
   await a.wait('!!navigator.serviceWorker.controller','service worker control',30000)
   await a.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})

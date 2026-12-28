@@ -165,7 +165,7 @@ describe('Deck Manager UI', () => {
 it('hides and restores only the quiz-only shelf from Settings', async () => {
   await render(<App />)
   expect(host.querySelector('[aria-label="Quizmaster only"]')).not.toBeNull()
-  await click(host.querySelector('button[aria-label="Settings"]')!)
+  await click(host.querySelector<HTMLButtonElement>('button[aria-label="Settings"]')!)
   const off=host.querySelector('[aria-label="Show built-in quizzes"] button:nth-child(2)') as HTMLButtonElement
   expect(off).not.toBeNull()
   await click(off)
@@ -175,8 +175,8 @@ it('hides and restores only the quiz-only shelf from Settings', async () => {
   expect(host.querySelector('.mix-row')).not.toBeNull()
   expect(host.querySelector('[aria-label="Film & TV"]')).not.toBeNull()
   expect(createStore(localStorage).get().settings.showBuiltInQuizzes).toBe(false)
-  await click(host.querySelector('button[aria-label="Settings"]')!)
-  await click(host.querySelector('[aria-label="Show built-in quizzes"] button:first-child')!)
+  await click(host.querySelector<HTMLButtonElement>('button[aria-label="Settings"]')!)
+  await click(host.querySelector<HTMLButtonElement>('[aria-label="Show built-in quizzes"] button:first-child')!)
   await click(button('← Decks'))
   expect(host.querySelector('[aria-label="Quizmaster only"]')).not.toBeNull()
 })

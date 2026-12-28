@@ -142,14 +142,14 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
           </section>
         ))}
 
-        <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
+        {save.settings.showBuiltInQuizzes && <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
           <h2 className="section-label">Quizmaster only</h2>
           <div className="decks">
           {QUIZ_ONLY.map((d, i) => (
             <DeckSlab key={d.id} deck={d} index={DECKS.length + 2 + i} best={undefined} onPick={pick} />
           ))}
           </div>
-        </section>
+        </section>}
 
         <footer className="legend mono">
           {canTilt ? (
@@ -165,7 +165,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
               <span>[ Tilt mode on your phone ]</span>
             </>
           )}
-          <span>[ Quiz: lock it before the buzzer ]</span>
+          {save.settings.showBuiltInQuizzes && <span>[ Quiz: lock it before the buzzer ]</span>}
         </footer>
       </main>
 

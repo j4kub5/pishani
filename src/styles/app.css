@@ -286,6 +286,9 @@ button.slab:active,
 .shelf {
   margin-top: clamp(40px, 10vw, 72px);
 }
+.mix-row {
+  margin-top: clamp(16px, 4vw, 24px);
+}
 .section-label {
   display: flex;
   align-items: baseline;
