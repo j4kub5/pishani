@@ -63,3 +63,17 @@ describe('storage', () => {
     expect(s.get().settings.sound).toBe(false)
   })
 })
+
+it('defaults quiz shelf visibility for old or malformed settings and persists explicit hiding', () => {
+  expect(parse('{"v":0,"settings":{"mode":"swipe"}}').settings.showBuiltInQuizzes).toBe(true)
+  expect(parse('{"v":0,"settings":{"showBuiltInQuizzes":"false"}}').settings.showBuiltInQuizzes).toBe(true)
+  const backing = memory()
+  const a = createStore(backing)
+  a.recordRound({deckId:'cities',mode:'swipe',seconds:60,shown:1,score:1,at:42},[{word:'Oslo',verdict:'correct'}])
+  a.updateSettings({showBuiltInQuizzes:false})
+  const restored = createStore(backing).get()
+  expect(restored.settings.showBuiltInQuizzes).toBe(false)
+  expect(restored.best.cities).toBe(1)
+  expect(restored.seen.cities).toEqual(['Oslo'])
+  expect(restored.history).toHaveLength(1)
+})
