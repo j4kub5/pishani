@@ -66,3 +66,7 @@ node scripts/deck-review-smoke.mjs
 Stop the preview and Chromium after the test. Use an unused profile directory each run. The script uses `GITHUB_SHA` when provided, otherwise the immutable public example at commit 625644a. Physical Android motion sensors remain a separate manual check.
 
 Run `node scripts/repo-sync-smoke.mjs` in a **different fresh disposable Chrome profile** against the same preview. It reads the public GitHub fixture using real API/Raw calls, then substitutes controlled response snapshots inside that browser only to test changes, removal and failure. Neither script writes to GitHub. Physical Android sensor/installation acceptance remains separate.
+
+## Czółko format
+
+Before starting a word round, choose **Classic** (one shared round timer) or **Czółko** (up to ten distinct cards with a separate timer for each). The last format, controls and individual time preferences are remembered. Czółko defaults to 30 seconds per card; 10, 15, 20, 30, 45 and 60 seconds are available. A short deck yields fewer cards, with no repeats within the round. Tilt, Swipe and existing keyboard controls work as before. If the card expires, Timeout counts as zero and the next card receives its full time after the feedback animation. Results distinguish Correct, Pass and Timeout. Best scores are separate by deck and format; recent history and seen-word priority are shared. Classic remains the default for legacy saves. Local, repository and visible MIX decks work offline once downloaded; Quiz is unchanged.
