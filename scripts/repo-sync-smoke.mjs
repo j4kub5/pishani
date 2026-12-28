@@ -215,6 +215,7 @@ try {
   await a.metrics(320,640)
   await a.wait('document.documentElement.clientWidth===320','320px viewport')
   assert.equal(await a.js('document.querySelector(".big-score").textContent'),'10/10')
-  assert.equal(await a.js('(()=>{const hero=document.querySelector(".results-hero"),score=document.querySelector(".big-score"),r=score.getBoundingClientRect(),h=hero.getBoundingClientRect();return r.left>=h.left-8&&r.right<=h.right+1&&hero.scrollWidth<=hero.clientWidth+1})()'),true,'10/10 results fit narrow viewport')
+  const layout=await a.js('(()=>{const hero=document.querySelector(".results-hero"),score=document.querySelector(".big-score"),r=score.getBoundingClientRect(),h=hero.getBoundingClientRect();return {fits:r.left>=h.left-8&&r.right<=h.right+1&&hero.scrollWidth<=hero.clientWidth+1,hero:h.toJSON(),score:r.toJSON(),width:hero.clientWidth,scroll:hero.scrollWidth,children:[...hero.children].map(e=>({className:e.className,rect:e.getBoundingClientRect().toJSON(),font:getComputedStyle(e).fontSize,position:getComputedStyle(e).position,transform:getComputedStyle(e).transform})),grid:getComputedStyle(hero).gridTemplateColumns,viewport:innerWidth}})()')
+  assert.equal(layout.fits,true,'10/10 results fit narrow viewport: '+JSON.stringify(layout))
   console.log('PASS: Czółko ten-card results fit 320px')
 } finally {a.close();b.close()}
