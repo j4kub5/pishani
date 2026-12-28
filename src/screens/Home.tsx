@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { RoundSpec } from '../App'
-import { DECKS, MIX, QUIZ_ONLY, customDeckStore, repoDeckStore, playableCustomDeck, playableRepoDeck, type PlayableDeck } from '../data'
+import { DECKS, MIX, visibleMix, QUIZ_ONLY, customDeckStore, repoDeckStore, playableCustomDeck, playableRepoDeck, type PlayableDeck } from '../data'
 import { exitApp, useBack } from '../lib/back'
 import { canTilt } from '../lib/platform'
 import { store } from '../store/storage'
@@ -46,6 +46,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
   const externalChange = useExternalDeckChange()
   const customDecks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
   useRepoDecks()
+  const mix = visibleMix(save.settings.showBuiltInDecks)
   const groups = new Map<string, {entry: Entry; index: number}[]>()
   repoDeckStore.playable().forEach((entry, i) => {
     const group = groups.get(entry.sourceKey) ?? []
@@ -126,11 +127,11 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
           })}
         </section>
 
-        <div className="decks mix-row" style={{ '--i': 1 } as React.CSSProperties}>
-          <DeckSlab deck={MIX} index={1} best={save.best[MIX.id]} onPick={pick} />
-        </div>
+        {mix.words.length > 0 && <div className="decks mix-row" style={{ '--i': 1 } as React.CSSProperties}>
+          <DeckSlab deck={mix} index={1} best={save.best[MIX.id]} onPick={pick} />
+        </div>}
 
-        {SHELVES.map((shelf, n) => (
+        {save.settings.showBuiltInDecks && SHELVES.map((shelf, n) => (
           <section className="shelf" key={shelf.title} aria-label={shelf.title} style={{ '--i': n + 2 } as React.CSSProperties}>
             <h2 className="section-label">{shelf.title}</h2>
             <div className="decks">
@@ -142,7 +143,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
           </section>
         ))}
 
-        {save.settings.showBuiltInQuizzes && <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
+        {save.settings.showBuiltInDecks && <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
           <h2 className="section-label">Quizmaster only</h2>
           <div className="decks">
           {QUIZ_ONLY.map((d, i) => (
@@ -165,7 +166,7 @@ export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: 
               <span>[ Tilt mode on your phone ]</span>
             </>
           )}
-          {save.settings.showBuiltInQuizzes && <span>[ Quiz: lock it before the buzzer ]</span>}
+          {save.settings.showBuiltInDecks && <span>[ Quiz: lock it before the buzzer ]</span>}
         </footer>
       </main>
 

@@ -96,9 +96,9 @@ export function Settings({ onBack }: { onBack: () => void }) {
         )}
         <div className="row">
           <span className="label">
-            Show built-in quizzes<small>Show Quizmaster section on Home</small>
+            Show built-in decks<small>Show original decks and quizzes</small>
           </span>
-          <OnOff label="Show built-in quizzes" value={settings.showBuiltInQuizzes} onChange={(showBuiltInQuizzes) => store.updateSettings({ showBuiltInQuizzes })} />
+          <OnOff label="Show built-in decks" value={settings.showBuiltInDecks} onChange={(showBuiltInDecks) => store.updateSettings({ showBuiltInDecks })} />
         </div>
         <div className="row">
           <span className="label">

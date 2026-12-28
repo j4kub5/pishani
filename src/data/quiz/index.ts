@@ -67,7 +67,7 @@ const ROLLUP: Record<string, string[]> = {
 }
 
 export function quizFor(deckId: string): QuizQuestion[] {
-  if (deckId === 'mix') return Object.values(BANKS).flat()
+  if (deckId === 'mix') return []
   return [deckId, ...(ROLLUP[deckId] ?? [])].flatMap((id) => BANKS[id] ?? [])
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RoundSpec } from '../App'
-import { deckById, reservedDeckIds } from '../data'
+import { deckById, MIX_ID, reservedDeckIds } from '../data'
 import { answer, currentWord, score, startRound, type Answer, type RoundState } from '../game/round'
 import { buildQueue } from '../game/shuffle'
 import { classifySwipe } from '../game/swipe'
@@ -34,13 +34,21 @@ export function Round({
   onQuit: () => void
   onDone: (answers: Answer[], isBest: boolean) => void
 }) {
-  const deck = deckById(spec.deckId)!
-  const custom = !reservedDeckIds.has(deck.id)
+  // Snapshot both deck and queue once, so a changing MIX never alters a running round.
+  const [deck] = useState(() => deckById(spec.deckId)!)
+  const custom = deck.id === MIX_ID || !reservedDeckIds.has(deck.id)
   const settings = store.get().settings
 
-  const [round, setRound] = useState<RoundState>(() =>
-    startRound(buildQueue(deck.words, store.get().seen[deck.id] ?? []).queue),
-  )
+  const [bag] = useState(() => {
+    const previous = store.get().seen[deck.id] ?? []
+    const bag = buildQueue(deck.words, previous)
+    // Keep seen words outside today's visible pool; reset only this pool's cycle.
+    const pool = new Set(deck.words)
+    return { queue: bag.queue, seenBase: deck.id === MIX_ID
+      ? [...previous.filter(w => !pool.has(w)), ...bag.seen]
+      : undefined }
+  })
+  const [round, setRound] = useState<RoundState>(() => startRound(bag.queue))
   const [phase, setPhase] = useState<Phase>('ready')
   const [count, setCount] = useState(3)
   const [left, setLeft] = useState(spec.seconds * 1000)
@@ -77,9 +85,10 @@ export function Round({
         at: Date.now(),
       },
       answers,
+      bag.seenBase,
     )
     later(() => onDone(answers, isBest), TIMEUP_MS)
-  }, [deck.id, spec, settings, onDone])
+  }, [deck.id, spec, settings, onDone, bag.seenBase])
 
   const decide = useCallback(
     (v: Verdict) => {

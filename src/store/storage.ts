@@ -27,7 +27,7 @@ export interface Settings {
   quizPlayers: QuizPlayers
   /** Has this device finished the setup questionnaire once? Then the sheet opens on the summary. */
   setupSeen: boolean
-  showBuiltInQuizzes: boolean
+  showBuiltInDecks: boolean
 }
 
 export interface RoundRecord {
@@ -66,7 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quizCount: 10,
   quizPlayers: 'group',
   setupSeen: false,
-  showBuiltInQuizzes: true,
+  showBuiltInDecks: true,
 }
 
 export function freshData(): SaveData {
@@ -79,14 +79,15 @@ export function parse(raw: string | null): SaveData {
   try {
     const d = JSON.parse(raw) as Partial<SaveData>
     if (!d || typeof d !== 'object' || d.v !== 0) return freshData()
-    const s = { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) }
+    const { showBuiltInQuizzes, ...savedSettings } = (d.settings ?? {}) as Partial<Settings> & { showBuiltInQuizzes?: unknown }
+    const s = { ...DEFAULT_SETTINGS, ...savedSettings }
     if (!['low', 'med', 'high'].includes(s.sensitivity)) s.sensitivity = 'med'
     if (!['tilt', 'swipe', 'quiz'].includes(s.mode)) s.mode = 'tilt'
     if (s.quizStyle !== 'mcq' && s.quizStyle !== 'reveal') s.quizStyle = 'mcq'
     if (!QUIZ_SECONDS.includes(s.quizSeconds as (typeof QUIZ_SECONDS)[number])) s.quizSeconds = 15
     if (s.quizPlayers !== 'group' && s.quizPlayers !== 'solo') s.quizPlayers = 'group'
     s.setupSeen = s.setupSeen === true
-    s.showBuiltInQuizzes = s.showBuiltInQuizzes !== false
+    s.showBuiltInDecks = typeof savedSettings.showBuiltInDecks === 'boolean' ? savedSettings.showBuiltInDecks : showBuiltInQuizzes !== false
     if (!QUIZ_COUNTS.includes(s.quizCount as (typeof QUIZ_COUNTS)[number])) s.quizCount = 10
     if (!['system', 'light', 'dark'].includes(s.theme)) s.theme = 'system'
     if (!DURATIONS.includes(s.seconds as (typeof DURATIONS)[number])) s.seconds = 60
@@ -149,10 +150,10 @@ export function createStore(backing: Pick<Storage, 'getItem' | 'setItem'> | null
       return commit({ ...data, seen: { ...data.seen, [deckId]: [] } })
     },
     /** Records a finished round. Returns true if it set a new best. */
-    recordRound(rec: RoundRecord, shownWords: { word: string; verdict: Verdict }[]): boolean {
+    recordRound(rec: RoundRecord, shownWords: { word: string; verdict: Verdict }[], seenBase?: string[]): boolean {
       const prev = data.best[rec.deckId] ?? 0
       const isBest = rec.score > prev
-      const seen = [...new Set([...(data.seen[rec.deckId] ?? []), ...shownWords.map((a) => a.word)])]
+      const seen = [...new Set([...(seenBase ?? data.seen[rec.deckId] ?? []), ...shownWords.map((a) => a.word)])]
       commit({
         ...data,
         best: isBest ? { ...data.best, [rec.deckId]: rec.score } : data.best,

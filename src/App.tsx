@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { SECTIONS, deckById } from './data'
+import { SECTIONS, MIX_ID, deckById } from './data'
 import { quizFor } from './data/quiz'
 import { buildQuiz, type QuizCard } from './game/quiz'
 import type { Answer } from './game/round'
@@ -62,6 +62,7 @@ export function App() {
   // AudioContext are all gated on a user gesture.
   function start(spec: RoundSpec) {
     repositorySync.suspend()
+    if (spec.deckId === MIX_ID && !deckById(MIX_ID)?.words.length) { go({ name: 'home' }); return }
     sfx.unlock()
     if (spec.mode === 'quiz') {
       // No orientation lock: the phone sits on a table, either way up.
