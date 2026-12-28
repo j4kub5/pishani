@@ -18,11 +18,11 @@ describe('custom deck game integration', () => {
     expect(score(done.answers)).toBe(1)
     expect(currentWord(done)).toBeUndefined()
   })
-  it('cannot overwrite built-in or section IDs and leaves original MIX intact', () => {
+  it('cannot overwrite built-in or section IDs and reserves MIX identity', () => {
     for (const d of [...DECKS, ...SECTIONS, ...QUIZ_ONLY, MIX]) {
       expect(() => customDeckStore.save({ ...deck, id: d.id })).toThrow()
     }
-    expect(deckById(MIX.id)).toEqual(MIX)
+    expect(deckById(MIX.id)?.id).toBe(MIX.id)
   })
   it('keeps custom decks when statistics are reset', () => {
     customDeckStore.save(deck)

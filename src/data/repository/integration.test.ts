@@ -16,7 +16,7 @@ async function fixture(repo:string){
   return {config,key,entry}
 }
 describe('repository and manual deck compatibility',()=>{
-  it('resolves local and two remote decks independently without changing MIX or quiz',async()=>{
+  it('resolves local and two remote decks independently while including visible words in MIX',async()=>{
     await repoDeckStore.ready
     const before=repoDeckStore.get(),mix=[...MIX.words],a=await fixture('one'),b=await fixture('two')
     const original=localStorage.getItem('pishani:v0')
@@ -29,7 +29,7 @@ describe('repository and manual deck compatibility',()=>{
       expect(deckById(a.entry.gameId)).toEqual(playableRepoDeck(a.entry))
       expect(deckById(b.entry.gameId)?.id).toBe(b.entry.gameId)
       expect(deckById(a.entry.gameId)?.quizOnly).not.toBe(true)
-      expect(MIX.words).toEqual(mix);expect(deckById('mix')).toBe(MIX);expect(deckById(QUIZ_ONLY[0].id)).toBe(QUIZ_ONLY[0])
+      expect(MIX.words).toEqual(mix);expect(deckById('mix')?.words).toEqual([...new Set([...mix,...deck.words])]);expect(deckById(QUIZ_ONLY[0].id)).toBe(QUIZ_ONLY[0])
       expect(localStorage.getItem(CUSTOM_DECKS_KEY)).toBe(localRaw)
       expect(localStorage.getItem('pishani:v0')).toBe(original)
       expect(parseDeck(serializeDeck(a.entry.deck),new Set())).toEqual(deck)

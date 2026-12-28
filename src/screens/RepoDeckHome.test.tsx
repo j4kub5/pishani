@@ -6,7 +6,7 @@ import { customDeckStore, repoDeckStore, reservedDeckIds, deckById, MIX } from '
 import { sourceKey, gameId, parseSource } from '../data/repository/identity'
 import type { Entry } from '../data/repository/types'
 import { store } from '../store/storage'
-import { hasQuiz } from '../data/quiz'
+import { hasQuiz, quizFor } from '../data/quiz'
 
 const sha = 'a'.repeat(40)
 const settings = store.get().settings
@@ -72,4 +72,32 @@ it.each(['active','missing','disconnected'] as const)('starts a word round with 
   expect(start.mock.calls[0][0].mode).toMatch(/^(tilt|swipe)$/)
   expect(deckById(e.gameId)?.words).toEqual(['Łódź','Żółć'])
   expect(hasQuiz(e.gameId)).toBe(false)
+})
+
+it('derives MIX from all visible playable decks, deduplicates words and follows live changes',async()=>{
+ const a=await entry('alice/one','one','Repo one')
+ const b=await entry('bob/two','two','Repo two','missing')
+ const c=await entry('carol/three','three','Repo three','disconnected')
+ const x=await entry('alice/one','hidden','Hidden collision')
+ b.deck={...b.deck,words:['Żółć','MISSING-WORD']}
+ c.deck={...c.deck,words:['DETACHED-WORD']}
+ x.deck={...x.deck,words:['COLLISION-WORD']}
+ reservedDeckIds.add(x.gameId);excluded.add(x.gameId)
+ customDeckStore.save({id:'local-mix-test',title:'Local',tag:'PL',blurb:'',words:['Łódź','LOCAL-WORD']})
+ await seed([a,b,c,x]);store.updateSettings({showBuiltInDecks:false,mode:'quiz',setupSeen:true})
+ const start=await render()
+ expect(deckById('mix')?.words).toEqual(['Łódź','LOCAL-WORD','Żółć','MISSING-WORD','DETACHED-WORD'])
+ expect(host.querySelector('[aria-label="Film & TV"]')).toBeNull()
+ expect(card('Repo three')).toBeTruthy()
+ expect(hasQuiz('mix')).toBe(false);expect(quizFor('mix')).toEqual([])
+ await act(async()=>host.querySelector<HTMLButtonElement>('.mix-row button')!.click())
+ expect(host.textContent).not.toContain('Start quiz')
+ await act(async()=>[...host.querySelectorAll('button')].find(b=>b.textContent?.trim()==='Start →')!.click())
+ expect(start.mock.calls[0][0]).toMatchObject({deckId:'mix',mode:expect.stringMatching(/^(tilt|swipe)$/)})
+ await act(async()=>{customDeckStore.remove('local-mix-test');repoDeckStore.commit({...repoDeckStore.get(),entries:[{...a,deck:{...a.deck,words:['UPDATED-WORD']}},b,c,x]})})
+ expect(deckById('mix')?.words).toEqual(['UPDATED-WORD','Żółć','MISSING-WORD','DETACHED-WORD'])
+ await act(async()=>store.updateSettings({showBuiltInDecks:true}))
+ expect(deckById('mix')?.words).toEqual([...new Set([...mix,'UPDATED-WORD','Żółć','MISSING-WORD','DETACHED-WORD'])])
+ expect(host.querySelector('[aria-label="Film & TV"]')).not.toBeNull()
+ expect(MIX.words).toEqual(mix)
 })

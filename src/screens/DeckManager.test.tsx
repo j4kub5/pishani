@@ -162,21 +162,34 @@ describe('Deck Manager UI', () => {
   })
 })
 
-it('hides and restores only the quiz-only shelf from Settings', async () => {
+it('hides and restores all original shelves without hiding local decks or nonempty MIX', async () => {
+  customDeckStore.save(deck)
   await render(<App />)
   expect(host.querySelector('[aria-label="Quizmaster only"]')).not.toBeNull()
   await click(host.querySelector<HTMLButtonElement>('button[aria-label="Settings"]')!)
-  const off=host.querySelector('[aria-label="Show built-in quizzes"] button:nth-child(2)') as HTMLButtonElement
+  const off=host.querySelector('[aria-label="Show built-in decks"] button:nth-child(2)') as HTMLButtonElement
   expect(off).not.toBeNull()
   await click(off)
   await click(button('← Decks'))
   expect(host.querySelector('[aria-label="Quizmaster only"]')).toBeNull()
   expect(host.querySelector('[aria-label="My decks"]')).not.toBeNull()
   expect(host.querySelector('.mix-row')).not.toBeNull()
-  expect(host.querySelector('[aria-label="Film & TV"]')).not.toBeNull()
-  expect(createStore(localStorage).get().settings.showBuiltInQuizzes).toBe(false)
+  for(const label of ['Film & TV','Stars','Places','Food & brands','Wild cards']) expect(host.querySelector('[aria-label="'+label+'"]')).toBeNull()
+  expect(host.querySelector('[aria-label="My decks"]')?.textContent).toContain(deck.title)
+  expect(createStore(localStorage).get().settings.showBuiltInDecks).toBe(false)
   await click(host.querySelector<HTMLButtonElement>('button[aria-label="Settings"]')!)
-  await click(host.querySelector<HTMLButtonElement>('[aria-label="Show built-in quizzes"] button:first-child')!)
+  await click(host.querySelector<HTMLButtonElement>('[aria-label="Show built-in decks"] button:first-child')!)
   await click(button('← Decks'))
   expect(host.querySelector('[aria-label="Quizmaster only"]')).not.toBeNull()
+})
+
+it('omits MIX when original decks are hidden and no local or remote words exist', async()=>{
+  store.updateSettings({showBuiltInDecks:false})
+  await render(<Home onStart={()=>{}} onSettings={()=>{}} onManageDecks={()=>{}}/>)
+  expect(host.querySelector('.mix-row')).toBeNull()
+  expect(host.querySelector('[aria-label="My decks"]')).not.toBeNull()
+  await act(async()=>{customDeckStore.save(deck)})
+  expect(host.querySelector('.mix-row')).not.toBeNull()
+  await act(async()=>{customDeckStore.remove(deck.id)})
+  expect(host.querySelector('.mix-row')).toBeNull()
 })

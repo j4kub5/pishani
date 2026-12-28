@@ -1,0 +1,5 @@
+# Show built-in decks and dynamic MIX
+Approved 2026-12-28. Supersedes UX-02 only; UX-01 and UX-03 unchanged. No merge/deploy.
+- Replace Show built-in quizzes with Show built-in decks; On by default; migrate explicit prior boolean, new boolean takes precedence. Hide all original shelves and quiz-only categories when Off, not local or playable repository entries (including missing/disconnected).
+- MIX contains exact unique words from visible word decks, including collection rollups, local and playable repository decks. No quiz questions or quiz mode in MIX. Hide MIX if empty. Recompute on store/settings change and when starting a round; preserve stable mix ID, score/history, seen-word priority, and running round snapshot. Keep hidden words' existing seen history; reset current pool's shuffle cycle when exhausted. Use long-word fitting for MIX.
+- Reuse existing data stores, settings, Home and Round. No dependencies, data key changes or deployment. No modification of actual deck repositories.
