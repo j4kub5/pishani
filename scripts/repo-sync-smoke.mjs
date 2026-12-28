@@ -86,8 +86,18 @@ try {
   await a.send('Page.reload');await a.wait(home,'fresh home for repository sync')
 
   assert.equal(await a.js('!!navigator.locks'),true)
-  await a.wait('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')||"null")?.entries.length>0','automatic Polish repository first sync',60000)
+  try {
+    // Coordinator has a 90-second attempt deadline; allow it to report its
+    // actual error rather than masking it with an earlier harness timeout.
+    await a.wait('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')||"null")?.sources[0]?.lastSuccessAt!=null','automatic Polish repository first sync',100000)
+  }catch(e){
+    const snapshot=await state(a)
+    throw Error(e.message+'; source='+JSON.stringify(snapshot?.sources)+'; retryNotBefore='+snapshot?.retryNotBefore+'; entries='+snapshot?.entries?.length+'; browser='+JSON.stringify(await a.js('({online:navigator.onLine,visibility:document.visibilityState,locks:!!navigator.locks,body:document.body.innerText.slice(0,2000)})')))
+  }
   const initial=await state(a)
+  assert.ok(initial.entries.length>0,'default repository contains decks')
+  assert.ok(initial.entries.every(e=>e.status==='active' && e.lastSeenCommit===initial.sources[0].lastSuccessfulCommit))
+  console.log('Polish collection: '+initial.entries.length+' decks, '+initial.entries.reduce((n,e)=>n+e.deck.words.length,0)+' words, commit '+initial.sources[0].lastSuccessfulCommit)
   assert.equal(initial.sources.length,1)
   assert.deepEqual([initial.sources[0].owner,initial.sources[0].repo,initial.sources[0].branch,initial.sources[0].directory,initial.sources[0].auto],['j4kub5','pishani-decks','main','decks',true])
   assert.equal(await a.js('document.querySelectorAll("main.home > .shelf").length'),1)
