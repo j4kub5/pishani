@@ -8,6 +8,7 @@ import { DeckManager } from './DeckManager'
 import { Home } from './Home'
 import { SetupSheet } from './SetupSheet'
 import { Round } from './Round'
+import { Results } from './Results'
 
 const deck = { id: 'review-ui-test', title: 'Polskie filmy', tag: 'PL', blurb: '', words: ['Łódź', 'Żółć'] }
 let host: HTMLDivElement
@@ -222,4 +223,69 @@ it('snapshots a MIX round and renews its exhausted visible shuffle cycle without
     vi.useRealTimers()
     store.setSeen('mix',before.seen.mix??[])
   }
+})
+
+it('offers remembered word formats and separate per-card time in setup',async()=>{
+ store.updateSettings({gameFormat:'classic',mode:'swipe',seconds:90,setupSeen:true})
+ const start=vi.fn()
+ await render(<SetupSheet deck={playableCustomDeck(deck)} label="01" onClose={()=>{}} onStart={start}/>)
+ await click(button('Classic'))
+ await click([...host.querySelectorAll('button')].find(b=>b.querySelector('b')?.textContent==='Czółko')!)
+ expect(host.textContent).toContain('Time per card')
+ const tile=[...host.querySelectorAll('button')].find(b=>b.querySelector('b')?.textContent==='15')!
+ await click(tile);await click(button('Start →'))
+ expect(start.mock.calls[0][0]).toMatchObject({format:'czolko',seconds:15,mode:'swipe'})
+ expect(createStore(localStorage).get().settings).toMatchObject({gameFormat:'czolko',czolkoSeconds:15,seconds:90})
+})
+it('Czółko short round records timeout once and restarts a full clock after feedback',async()=>{
+ vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+ try {
+  customDeckStore.save({...deck,words:['A','B','C']})
+  store.updateSettings({sound:false,vibration:false})
+  const done=vi.fn(),spec={deckId:deck.id,mode:'swipe' as const,seconds:10,format:'czolko' as const}
+  await render(<Round spec={spec} onQuit={()=>{}} onDone={done}/>)
+  await click(host.querySelector<HTMLElement>('.stage')!)
+  await act(async()=>{await vi.advanceTimersByTimeAsync(3000)})
+  expect(host.querySelector('.word-index')?.textContent).toContain('01/03')
+  await act(async()=>{await vi.advanceTimersByTimeAsync(10000)})
+  expect(host.querySelector('.flood-word')?.textContent).toBe('Timeout')
+  await click(button('Correct'))
+  await act(async()=>{await vi.advanceTimersByTimeAsync(420)})
+  expect(host.querySelector('.timer')?.textContent).toBe('0:10')
+  expect(host.querySelector('.word-index')?.textContent).toContain('02/03')
+  await click(button('Correct'));await click(button('Pass'))
+  await act(async()=>{await vi.advanceTimersByTimeAsync(420)})
+  await click(button('Pass'));await act(async()=>{await vi.advanceTimersByTimeAsync(1920)})
+  expect(done).toHaveBeenCalledTimes(1)
+  const answers=done.mock.calls[0][0]
+  expect(answers.map((a:{verdict:string})=>a.verdict)).toEqual(['timeout','correct','pass'])
+  expect(new Set(answers.map((a:{word:string})=>a.word)).size).toBe(3)
+  expect(store.get().history[0]).toMatchObject({format:'czolko',score:1,shown:3})
+ }finally{await render(null);vi.useRealTimers()}
+})
+it('Czółko caps a larger deck at ten unique cards',async()=>{
+ vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+ try{
+  customDeckStore.save({...deck,words:Array.from({length:12},(_,i)=>'Card '+i)})
+  store.updateSettings({sound:false,vibration:false})
+  const done=vi.fn()
+  await render(<Round spec={{deckId:deck.id,mode:'swipe',seconds:30,format:'czolko'}} onQuit={()=>{}} onDone={done}/>)
+  await click(host.querySelector<HTMLElement>('.stage')!)
+  await act(async()=>{await vi.advanceTimersByTimeAsync(3000)})
+  for(let i=0;i<10;i++){
+   await click(button('Correct'));await act(async()=>{await vi.advanceTimersByTimeAsync(420)})
+  }
+  await act(async()=>{await vi.advanceTimersByTimeAsync(1500)})
+  expect(done).toHaveBeenCalledTimes(1)
+  expect(done.mock.calls[0][0]).toHaveLength(10)
+  expect(new Set(done.mock.calls[0][0].map((a:{word:string})=>a.word)).size).toBe(10)
+ }finally{await render(null);vi.useRealTimers()}
+})
+it('shows distinct Timeout and Pass results for Czółko',async()=>{
+ customDeckStore.save(deck)
+ await render(<Results spec={{deckId:deck.id,mode:'swipe',seconds:30,format:'czolko'}} answers={[{word:'A',verdict:'correct'},{word:'B',verdict:'pass'},{word:'C',verdict:'timeout'}]} isBest onAgain={()=>{}} onHome={()=>{}}/>)
+ expect(host.querySelector('.big-score')?.textContent).toBe('1/3')
+ expect(host.textContent).toContain('1 passed')
+ expect(host.textContent).toContain('1 timeout')
+ expect(host.querySelector('.word-list li.timeout')).not.toBeNull()
 })
