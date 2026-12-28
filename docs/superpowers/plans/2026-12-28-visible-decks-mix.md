@@ -18,3 +18,15 @@
 User requested default Polish repository enabled and original shelves Off. On inspection both defaults were previously opposite. New installations and missing visibility settings now default to hidden original shelves; explicit prior booleans remain authoritative. A never-initialized repository cache is seeded once under the existing Web Lock before normal foreground sync starts. Existing persisted cache configurations (including an empty envelope after disconnect), corrupt caches and stale snapshots are not overwritten. No new storage keys or dependencies.
 - Implementation: 6c96806591090b9f8a30ffb985a5874b5a6ba207; [CI](https://github.com/j4kub5/pishani/actions/runs/52237105055): 289/289 tests (22 files), production PWA build and all Chromium regressions passed, including real initial Polish repo sync, hidden originals, disconnect persistence and retained decks after reload. Build precache 26 entries (2384.71 KiB).
 - Temporary no-deploy workflow removed in this documentation/cleanup commit. No merge, publication or changes to main. Manual acceptance and independent review remain outstanding.
+
+## Final UX acceptance (2026-12-28)
+- Published preview: [GitHub Pages run #9](https://github.com/j4kub5/pishani/actions/runs/52237815724), commit e834fd7d35748be2275fb3f7fa603e3ad6c1db4a, build and deployment successful, 289/289 tests (22 files).
+- User explicitly confirmed the shortened manual acceptance **5/5** (all checks selected):
+  - [x] UX-01: MIX spacing is appropriate.
+  - [x] UX-02 v2: Show built-in decks hides all original word decks and quizzes.
+  - [x] Dynamic MIX: words are drawn exclusively from visible decks.
+  - [x] UX-03: Pishani Decks can be disconnected and reconnected.
+  - [x] Existing decks and statistics are preserved.
+- Fresh-install defaults (built-ins Off, Pishani Decks On, persistent opt-out) already passed automated Chromium checks; no manual data reset required.
+- Scope: user-reported acceptance of the five checks above, not a new full-suite physical-device acceptance. Exact device/browser not independently verified. Remaining physical Android/installed PWA checks, earlier unconfirmed acceptance items and independent review are not marked complete by this entry.
+- UX acceptance complete. This is a documentation-only follow-up on feat/custom-decks; no additional publication, merge, or changes to main authorized.

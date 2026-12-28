@@ -19,3 +19,6 @@
 - Existing warnings: Node deprecations and Vite chunk-size warning; no new dependency changes.
 - Temporary non-deploy workflow removed in the documentation/cleanup commit; no merge or deployment. Physical acceptance after separately authorized Pages preview update remains pending.
 - Review performed by implementing assistant; not independently reviewed.
+
+## Closure (2026-12-28)
+UX-02 was superseded by Show built-in decks and dynamic MIX; fresh-install defaults changed to built-ins Off and Pishani Decks On. The user confirmed all five final UX checks after Pages run #9 at e834fd7d35748be2275fb3f7fa603e3ad6c1db4a. See [final acceptance](2026-12-28-visible-decks-mix.md#final-ux-acceptance-2026-12-28) for precise scope and evidence. UX-01 and UX-03 are accepted; UX-02 v2 is accepted instead of the original quiz-only behavior. No additional deployment or merge.
