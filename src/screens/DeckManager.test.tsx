@@ -7,6 +7,7 @@ import { App } from '../App'
 import { DeckManager } from './DeckManager'
 import { Home } from './Home'
 import { SetupSheet } from './SetupSheet'
+import { Round } from './Round'
 
 const deck = { id: 'review-ui-test', title: 'Polskie filmy', tag: 'PL', blurb: '', words: ['Łódź', 'Żółć'] }
 let host: HTMLDivElement
@@ -192,4 +193,32 @@ it('omits MIX when original decks are hidden and no local or remote words exist'
   expect(host.querySelector('.mix-row')).not.toBeNull()
   await act(async()=>{customDeckStore.remove(deck.id)})
   expect(host.querySelector('.mix-row')).toBeNull()
+})
+
+it('snapshots a MIX round and renews its exhausted visible shuffle cycle without discarding hidden seen words',async()=>{
+  const before=store.get()
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+  try {
+    customDeckStore.save({...deck,words:['FIRST','SECOND']})
+    store.updateSettings({showBuiltInDecks:false,sound:false,vibration:false})
+    store.setSeen('mix',['HIDDEN','FIRST','SECOND'])
+    const spec={deckId:'mix',mode:'swipe' as const,seconds:1}
+    const done=vi.fn()
+    await render(<Round spec={spec} onQuit={()=>{}} onDone={done}/>)
+    // Simulate a pool update after mounting; the round's initial queue must stay unchanged.
+    await act(async()=>{customDeckStore.save({...deck,words:['REPLACED']},true)})
+    await click(host.querySelector<HTMLElement>('.stage')!)
+    await act(async()=>{await vi.advanceTimersByTimeAsync(3000)})
+    const word=host.querySelector('.fit-text')?.textContent
+    expect(['FIRST','SECOND']).toContain(word)
+    await click(button('Correct'))
+    await act(async()=>{await vi.advanceTimersByTimeAsync(2600)})
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(store.get().seen.mix).toEqual(['HIDDEN',word])
+    expect(store.get().history[0]).toMatchObject({deckId:'mix',score:1})
+  }finally{
+    await render(null)
+    vi.useRealTimers()
+    store.setSeen('mix',before.seen.mix??[])
+  }
 })

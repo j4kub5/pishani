@@ -134,4 +134,34 @@ try {
   assert.equal(await a.js('localStorage.getItem('+JSON.stringify(statsKey)+')'),statsAfter)
   assert.equal(await a.js('localStorage.getItem('+JSON.stringify(localKey)+')'),localRaw)
   console.log('PASS: controlled update/rename/missing/restoration and invalid JSON are atomic; same ID; stale tab blocked; stats and local deck preserved')
+  // Exercise the approved visible-decks UX against the actual persisted local
+  // and retained repository fixture data. No network needed for MIX.
+  await a.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})
+  await a.click('← Decks');await a.wait(home,'home before visibility setting')
+  await a.js('document.querySelector("button[aria-label=\"Settings\"]").click()')
+  await a.wait('!!document.querySelector("[aria-label=\"Show built-in decks\"]")','visibility setting')
+  await a.js('document.querySelector("[aria-label=\"Show built-in decks\"] button:last-child").click()')
+  await a.click('← Decks');await a.wait(home,'visible decks home')
+  assert.equal(await a.js('document.querySelectorAll("main.home > .shelf").length'),1)
+  assert.equal(await a.js('document.querySelectorAll(".repo-shelf button").length'),2)
+  await a.send('Page.reload');await a.wait('document.querySelectorAll(".repo-shelf button").length===2','reload hidden decks offline')
+  assert.equal(await a.js('document.querySelectorAll("main.home > .shelf").length'),1)
+  await a.metrics(640,320)
+  await a.js('document.querySelector(".mix-row button").click()')
+  await a.click('Start');await a.wait('!!document.querySelector(".stage.tone-concrete")','MIX ready')
+  await a.js('document.querySelector(".stage.tone-concrete").click()')
+  await a.wait('!!document.querySelector(".fit-text")','MIX playing')
+  const expected=['LOCAL','Nowe słowo','W'.repeat(200)],seen=[]
+  for(let i=0;i<expected.length;i++){
+    const word=await a.js('document.querySelector(".fit-text").textContent')
+    assert.ok(expected.includes(word),'unexpected MIX word: '+word)
+    assert.ok(!seen.includes(word),'repeated MIX word');seen.push(word)
+    await a.click('Correct')
+    if(i<expected.length-1)await a.wait('!document.querySelector(".flood") && document.querySelector(".fit-text")?.textContent!=='+JSON.stringify(word),'next MIX word')
+  }
+  await a.wait('!!document.querySelector(".results")','MIX results')
+  const mixed=await current(a)
+  assert.equal(mixed.best.mix,3);assert.equal(mixed.history[0].deckId,'mix');assert.deepEqual(new Set(mixed.seen.mix),new Set(expected))
+  assert.equal(mixed.best[local.id],7);assert.equal(mixed.best[gid],1)
+  console.log('PASS: hidden original shelves persist offline, MIX plays exactly unique local and synced words and records stable mix score')
 } finally {a.close();b.close()}
