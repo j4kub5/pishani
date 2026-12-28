@@ -56,7 +56,35 @@ await until(async()=> (await fetch(origin)).ok,'preview server')
 await until(async()=> (await fetch(chrome+'/json/version')).ok,'Chrome CDP')
 const a=await page(),b=await page()
 try {
-  await a.send('Page.bringToFront');await a.metrics(320,640);await a.send('Page.navigate',{url:origin});await a.wait(home,'home')
+  // Layout regression first: no dependence on the availability of GitHub.
+  await a.send('Page.bringToFront');await a.metrics(640,320)
+  const ten={...local,id:'review-ten',title:'Ten cards',words:Array.from({length:10},(_,i)=>'Word '+i)}
+  const seed=await a.send('Page.addScriptToEvaluateOnNewDocument',{source:
+    'localStorage.setItem('+JSON.stringify(key)+',JSON.stringify({v:1,sources:[],entries:[],retryNotBefore:null}));'+
+    'localStorage.setItem('+JSON.stringify(localKey)+',JSON.stringify('+JSON.stringify([ten])+'));'+
+    'localStorage.setItem('+JSON.stringify(statsKey)+',JSON.stringify({v:0,settings:{mode:"swipe",gameFormat:"czolko",czolkoControl:"swipe",czolkoSeconds:10,setupSeen:true,sound:false,vibration:false},best:{},history:[],seen:{}}))'
+  })
+  await a.send('Page.navigate',{url:origin});await a.wait(home,'local layout test home')
+  await a.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:seed.identifier})
+  await a.click('Ten cards');await a.click('Start')
+  await a.wait('!!document.querySelector(".stage.tone-concrete")','ten-card ready')
+  await a.js('document.querySelector(".stage.tone-concrete").click()')
+  await a.wait('!!document.querySelector(".fit-text")','ten-card playing')
+  for(let i=1;i<=10;i++){
+    await a.click('Correct')
+    if(i<10)await a.wait('!document.querySelector(".flood") && document.querySelector(".word-index").textContent.includes('+JSON.stringify(String(i+1).padStart(2,'0')+'/10')+')','ten-card next')
+  }
+  await a.wait('!!document.querySelector(".results")','ten-card results')
+  await a.metrics(320,640)
+  await a.wait('document.documentElement.clientWidth===320','320px viewport')
+  assert.equal(await a.js('document.querySelector(".big-score").textContent'),'10/10')
+  const layout=await a.js('(()=>{const hero=document.querySelector(".results-hero"),score=document.querySelector(".big-score"),r=score.getBoundingClientRect(),h=hero.getBoundingClientRect();return {fits:r.left>=h.left-8&&r.right<=h.right+1&&hero.scrollWidth<=hero.clientWidth+1,hero:h.toJSON(),score:r.toJSON(),width:hero.clientWidth,scroll:hero.scrollWidth,children:[...hero.children].map(e=>({className:e.className,rect:e.getBoundingClientRect().toJSON(),font:getComputedStyle(e).fontSize,position:getComputedStyle(e).position,transform:getComputedStyle(e).transform})),grid:getComputedStyle(hero).gridTemplateColumns,viewport:innerWidth}})()')
+  assert.equal(layout.fits,true,'10/10 results fit narrow viewport: '+JSON.stringify(layout))
+  console.log('PASS: Czółko ten-card results fit 320px')
+  // Return this disposable browser to a clean repository/settings state.
+  await a.js('localStorage.clear()')
+  await a.send('Page.reload');await a.wait(home,'fresh home for repository sync')
+
   assert.equal(await a.js('!!navigator.locks'),true)
   await a.wait('JSON.parse(localStorage.getItem('+JSON.stringify(key)+')||"null")?.entries.length>0','automatic Polish repository first sync',60000)
   const initial=await state(a)
@@ -199,23 +227,5 @@ try {
   const cz=await current(a)
   assert.equal(cz.best.mix,3);assert.equal(cz.czolkoBest.mix,1);assert.equal(cz.history[0].format,'czolko')
   console.log('PASS: offline Czółko short MIX, automatic timeout, fresh clock, pass/correct and isolated best score')
-  // Longest score must fit at 320px. Seed a ten-card local deck and play it offline.
-  const ten={...local,id:'review-ten',title:'Ten cards',words:Array.from({length:10},(_,i)=>'Word '+i)}
-  await a.js('localStorage.setItem('+JSON.stringify(localKey)+',JSON.stringify('+JSON.stringify([local,ten])+'))')
-  await a.send('Page.reload');await a.wait(home,'home with ten-card deck')
-  await a.click('Ten cards');await a.click('Start')
-  await a.wait('!!document.querySelector(".stage.tone-concrete")','ten-card ready')
-  await a.js('document.querySelector(".stage.tone-concrete").click()')
-  await a.wait('!!document.querySelector(".fit-text")','ten-card playing')
-  for(let i=1;i<=10;i++){
-    await a.click('Correct')
-    if(i<10)await a.wait('!document.querySelector(".flood") && document.querySelector(".word-index").textContent.includes('+JSON.stringify(String(i+1).padStart(2,'0')+'/10')+')','ten-card next')
-  }
-  await a.wait('!!document.querySelector(".results")','ten-card results')
-  await a.metrics(320,640)
-  await a.wait('document.documentElement.clientWidth===320','320px viewport')
-  assert.equal(await a.js('document.querySelector(".big-score").textContent'),'10/10')
-  const layout=await a.js('(()=>{const hero=document.querySelector(".results-hero"),score=document.querySelector(".big-score"),r=score.getBoundingClientRect(),h=hero.getBoundingClientRect();return {fits:r.left>=h.left-8&&r.right<=h.right+1&&hero.scrollWidth<=hero.clientWidth+1,hero:h.toJSON(),score:r.toJSON(),width:hero.clientWidth,scroll:hero.scrollWidth,children:[...hero.children].map(e=>({className:e.className,rect:e.getBoundingClientRect().toJSON(),font:getComputedStyle(e).fontSize,position:getComputedStyle(e).position,transform:getComputedStyle(e).transform})),grid:getComputedStyle(hero).gridTemplateColumns,viewport:innerWidth}})()')
-  assert.equal(layout.fits,true,'10/10 results fit narrow viewport: '+JSON.stringify(layout))
-  console.log('PASS: Czółko ten-card results fit 320px')
+
 } finally {a.close();b.close()}

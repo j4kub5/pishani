@@ -1869,5 +1869,5 @@ button.slab.dialog:active {
 .czolko-results .big-score { font-size: clamp(56px, 19vw, 200px); white-space: nowrap; }
 @media (max-width: 480px) {
   .czolko-results .results-hero { grid-template-columns: minmax(0, 1fr); }
-  .czolko-results .stamp { position: static; justify-self: end; }
+  .czolko-results .stamp { position: static; justify-self: end; transform: none; animation: none; }
 }
