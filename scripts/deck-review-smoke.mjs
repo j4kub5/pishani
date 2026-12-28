@@ -34,14 +34,22 @@ await until(async()=> (await fetch(chrome+'/json/version')).ok,'Chrome CDP')
 const a=await page(),b=await page()
 try {
   await a.metrics(320,640);await b.metrics(320,640)
+  // This test isolates local imports. Start with an explicit empty repo cache
+  // (opt-out); the separate repo-sync smoke tests the real default subscription.
+  const seed=await a.send('Page.addScriptToEvaluateOnNewDocument',{source:
+    'localStorage.setItem("pishani:repo-decks:v1",JSON.stringify({v:1,sources:[],entries:[],retryNotBefore:null}));'+
+    'localStorage.setItem("pishani:v0",JSON.stringify({v:0,settings:{mode:"swipe",setupSeen:true,sound:false,vibration:false},best:{},history:[],seen:{}}))'
+  })
   await a.send('Page.navigate',{url:origin});await a.wait(home,'initial home')
+  await a.send('Page.removeScriptToEvaluateOnNewDocument',{identifier:seed.identifier})
   assert.equal(await a.js('!!navigator.locks'),true)
-  await a.js('localStorage.setItem("pishani:v0",JSON.stringify({v:0,settings:{mode:"swipe",setupSeen:true,sound:false,vibration:false},best:{},history:[],seen:{}}))')
-  await a.send('Page.reload');await a.wait(home,'home after settings')
   await b.send('Page.navigate',{url:origin});await b.wait(home,'second tab')
   await a.click('Add / manage decks');await a.wait(manager,'manager')
   await a.click('Text');await a.set('input','A'.repeat(100));await a.set('input[maxlength="60"]','B'.repeat(60));await a.set('textarea','W'.repeat(200))
-  await a.click('Add deck');await a.wait('document.querySelector("[role=status]")?.textContent.includes("Added")','text save')
+  await a.click('Add deck')
+  try {
+    await a.wait('document.querySelector(".custom-deck-form + [role=status]")?.textContent.includes("Added")','text save')
+  }catch(e){throw Error(e.message+'; UI: '+await a.js('document.querySelector(".deck-manager").innerText'))}
   await a.click('← Decks');await a.wait(home,'return home')
   assert.equal(await a.js('document.querySelector(".custom-deck-slab .deck-tag").textContent.endsWith("1 cards")'),true)
   assert.equal(await a.js('(()=>{const s=document.querySelector(".custom-deck-slab"),r=s.getBoundingClientRect();return [...s.querySelector(".deck-title").getClientRects()].every(t=>t.left>=r.left-1&&t.right<=r.right+1)})()'),true,'long title fits narrow card')
@@ -51,7 +59,7 @@ try {
   await b.click('Reload before editing');await b.wait(home,'reload second tab')
   await b.click('Add / manage decks');await b.wait(manager,'fresh manager')
   await b.click('URL');await b.set('input[type=url]','https://raw.githubusercontent.com/j4kub5/pishani/'+(process.env.GITHUB_SHA || '625644a4db4e43fdc34274c6270d0128d5de58d6')+'/docs/examples/polish-history.json')
-  await b.click('Add deck');await b.wait('document.querySelector("[role=status]")?.textContent.includes("Added Historia Polski")','real GitHub raw import',30000)
+  await b.click('Add deck');await b.wait('document.querySelector(".custom-deck-form + [role=status]")?.textContent.includes("Added Historia Polski")','real GitHub raw import',30000)
   console.log('PASS: real HTTPS Raw JSON import, Web Locks, stale-tab notification and narrow card title')
   await a.wait('document.body.textContent.includes("Decks changed in another tab")','first tab detects second write')
   await a.click('Reload');await a.wait(home,'refresh first tab')
