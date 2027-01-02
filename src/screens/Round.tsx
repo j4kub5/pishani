@@ -5,7 +5,7 @@ import { answer, currentWord, score, startRound, type Answer, type RoundState, t
 import { buildQueue } from '../game/shuffle'
 import { classifySwipe } from '../game/swipe'
 import { createTiltDetector, tiltConfig } from '../game/tilt'
-import { buzz } from '../lib/haptics'
+import { buzz, createProgressiveHaptics } from '../lib/haptics'
 import { useBack } from '../lib/back'
 import { streamPitch } from '../lib/motion'
 import { isTouch, unlockOrientation } from '../lib/platform'
@@ -68,9 +68,12 @@ export function Round({
   }
   const detector = useRef(createTiltDetector(tiltConfig(settings.sensitivity)))
   const endAt = useRef(0)
+  const haptics = useRef(createProgressiveHaptics())
+  const hapticsBlockedUntil = useRef(0)
 
   const finish = useCallback(() => {
     if (live.current.phase === 'timeup') return
+    haptics.current.stop(performance.now())
     live.current.phase = 'timeup'
     setPhase('timeup')
     if (settings.sound) sfx.end()
@@ -101,6 +104,7 @@ export function Round({
       // not fired yet. The live flash guard makes this one atomic decision.
       const v = czolko && performance.now() >= endAt.current ? 'timeout' : input
       if (czolko && v === 'timeout') setLeft(0)
+      haptics.current.stop(performance.now())
       const next = answer(L.round, v)
       // Write the ref now, not on the next render: a second event in the same
       // frame must see the flash and be ignored.
@@ -140,6 +144,7 @@ export function Round({
       live.current.phase = 'play'
       setPhase('play')
       if (settings.sound) sfx.go()
+      hapticsBlockedUntil.current = performance.now() + 80
       if (settings.vibration) buzz(80)
     }, 3000)
   }, [settings, spec.seconds])
@@ -147,11 +152,15 @@ export function Round({
   // Screen on for the whole round; the lock drops when the tab hides, so re-take it.
   useEffect(() => {
     void holdScreenOn()
-    const onVis = () => document.visibilityState === 'visible' && void holdScreenOn()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void holdScreenOn()
+      else haptics.current.stop(performance.now())
+    }
     document.addEventListener('visibilitychange', onVis)
     const pending = timers.current
     return () => {
       document.removeEventListener('visibilitychange', onVis)
+      haptics.current.stop(performance.now())
       pending.forEach(clearTimeout)
       releaseScreen()
       void unlockOrientation()
@@ -179,15 +188,24 @@ export function Round({
             uprightSince ??= now
             if (now - uprightSince >= UPRIGHT_HOLD_MS) beginCountdown()
           } else uprightSince = null
-        } else if (p === 'play' && v) decide(v)
+        } else if (p === 'play' && v) {
+          haptics.current.stop(performance.now())
+          decide(v)
+        } else {
+          const at = performance.now()
+          const eligible = p === 'play' && !live.current.flash && settings.vibration && settings.progressiveTiltHaptics
+            && !document.hidden && at >= hapticsBlockedUntil.current && at < endAt.current
+          haptics.current.update(eligible ? detector.current.progress : 0, at)
+        }
       },
       () => {},
     )
     return () => {
       clearTimeout(missing)
+      haptics.current.stop(performance.now())
       stop()
     }
-  }, [spec.mode, beginCountdown, decide])
+  }, [spec.mode, beginCountdown, decide, settings.vibration, settings.progressiveTiltHaptics])
 
   // Clock. Driven off an absolute end time so a janky frame can't stretch the round.
   useEffect(() => {

@@ -13,5 +13,6 @@ it('rate limits pulses and cancels only its own active pulse', () => {
  h.update(.25,0);h.update(.25,10);expect(buzz.mock.calls).toEqual([[12]])
  h.update(1,80);expect(buzz.mock.calls).toEqual([[12],[32]])
  h.stop(90);h.stop(91);expect(buzz.mock.calls).toEqual([[12],[32],[0]])
- h.update(.25,100);h.stop(200);expect(buzz.mock.calls).toEqual([[12],[32],[0],[12]])
+ h.update(.25,100);expect(buzz.mock.calls).toEqual([[12],[32],[0]])
+ h.stop(101);h.update(.25,160);h.stop(200);expect(buzz.mock.calls).toEqual([[12],[32],[0],[12]])
 })

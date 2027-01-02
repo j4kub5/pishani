@@ -18,13 +18,13 @@ const THEMES: { v: Theme; label: string }[] = [
   { v: 'dark', label: 'Dark' },
 ]
 
-function OnOff({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+function OnOff({ value, onChange, label, disabled = false }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <div className="seg" role="group" aria-label={label}>
-      <button aria-pressed={value} onClick={() => onChange(true)}>
+      <button disabled={disabled} aria-pressed={value} onClick={() => onChange(true)}>
         On
       </button>
-      <button aria-pressed={!value} onClick={() => onChange(false)}>
+      <button disabled={disabled} aria-pressed={!value} onClick={() => onChange(false)}>
         Off
       </button>
     </div>
@@ -68,7 +68,7 @@ export function Settings({ onBack }: { onBack: () => void }) {
         </div>
         <div className="row">
           <span className="label">
-            Vibration<small>Android only</small>
+            Vibration<small>On supported devices and browsers</small>
           </span>
           <OnOff
             label="Vibration"
@@ -76,6 +76,14 @@ export function Settings({ onBack }: { onBack: () => void }) {
             onChange={(vibration) => store.updateSettings({ vibration })}
           />
         </div>
+        {canTilt && (
+        <div className="row">
+          <span className="label">
+            Progressive Tilt Haptics<small>Feel the tilt before it registers</small>
+          </span>
+          <OnOff label="Progressive Tilt Haptics" value={settings.progressiveTiltHaptics && settings.vibration} disabled={!settings.vibration} onChange={(progressiveTiltHaptics) => store.updateSettings({ progressiveTiltHaptics })} />
+        </div>
+        )}
         {canTilt && (
         <div className="row">
           <span className="label">

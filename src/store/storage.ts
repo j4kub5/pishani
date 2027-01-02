@@ -16,6 +16,7 @@ export type Theme = 'system' | 'light' | 'dark'
 export interface Settings {
   sound: boolean
   vibration: boolean
+  progressiveTiltHaptics: boolean
   sensitivity: Sensitivity
   mode: Mode
   seconds: number
@@ -68,6 +69,7 @@ export const QUIZ_COUNTS = [10, 15, 20, 25] as const
 export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   vibration: true,
+  progressiveTiltHaptics: true,
   sensitivity: 'med',
   mode: 'tilt',
   seconds: 60,
@@ -96,6 +98,7 @@ export function parse(raw: string | null): SaveData {
     if (!d || typeof d !== 'object' || d.v !== 0) return freshData()
     const { showBuiltInQuizzes, ...savedSettings } = (d.settings ?? {}) as Partial<Settings> & { showBuiltInQuizzes?: unknown }
     const s = { ...DEFAULT_SETTINGS, ...savedSettings }
+    s.progressiveTiltHaptics = typeof savedSettings.progressiveTiltHaptics === 'boolean' ? savedSettings.progressiveTiltHaptics : DEFAULT_SETTINGS.progressiveTiltHaptics
     if (!['low', 'med', 'high'].includes(s.sensitivity)) s.sensitivity = 'med'
     if (!['tilt', 'swipe', 'quiz'].includes(s.mode)) s.mode = 'tilt'
     s.gameFormat = s.gameFormat === 'czolko' ? 'czolko' : 'classic'

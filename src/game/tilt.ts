@@ -73,11 +73,14 @@ export interface TiltDetector {
   push(pitch: number, at: number): Verdict | null
   /** Smoothed pitch, for the "hold it upright" check on the ready screen. */
   readonly level: number
+  /** Eligible gesture progress relative to calibration and direction-specific threshold. */
+  readonly progress: number
 }
 
 export function createTiltDetector(cfg: TiltConfig): TiltDetector {
   let ema: number | null = null
   let baseline = 0
+  let sampledAt = 0
   let armed = true
   let calmSince: number | null = null
   let last: Verdict | null = null
@@ -96,7 +99,15 @@ export function createTiltDetector(cfg: TiltConfig): TiltDetector {
     get level() {
       return ema ?? 0
     },
+    get progress() {
+      if (!armed || ema === null) return 0
+      const d = ema - baseline
+      const dir: Verdict = d < 0 ? 'correct' : 'pass'
+      if (last !== null && dir !== last && sampledAt < oppositeFrom) return 0
+      return Math.min(1, Math.abs(d) / (d < 0 ? cfg.fire : cfg.fire * cfg.upScale))
+    },
     push(pitch, at) {
+      sampledAt = at
       ema = ema === null ? pitch : ema + cfg.smoothing * (pitch - ema)
       const d = ema - baseline
 

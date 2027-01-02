@@ -2,13 +2,28 @@
 
 **پیشانی** *(n.)*: Persian for "forehead".
 
+This is an independent fork of [SAQLAINAP/Pishani](https://github.com/SAQLAINAP/pishani), the original MIT-licensed game. It preserves the upstream game and design while adding offline-first user decks and Polish gameplay options.
+
 Pishani is a Heads Up–style party game with desi and global decks. Put the phone on your forehead and your friends shout clues. Nod down if you got it, look up to pass.
 
-It works **fully offline** as a PWA or an Android APK, fits every screen from 320px phones to tablets, and uses a "Montgomery brutalist" UI.
+After initial loading and any desired deck downloads, gameplay works **offline** as a PWA or an Android APK, fits every screen from 320px phones to tablets, and uses a "Montgomery brutalist" UI.
 
 **[▶ Play this fork (web/PWA)](https://j4kub5.github.io/pishani/)**
 
-Upstream: [Original web game](https://saqlainap.github.io/pishani/) · [Original APK](https://github.com/SAQLAINAP/pishani/releases/latest/download/pishani.apk)
+Upstream: [Original web game](https://saqlainap.github.io/pishani/) · [Original APK (not this fork)](https://github.com/SAQLAINAP/pishani/releases/latest/download/pishani.apk)
+
+## What makes this fork different?
+
+- **Deck Manager:** create custom word decks from text, import JSON from a local file or HTTPS URL, export and explicitly replace or delete decks; no account or backend required.
+- **GitHub Deck Sync:** subscribe to public repositories, refresh validated commit-pinned snapshots, retain downloaded decks offline and preserve copies on disconnect.
+- **Polish Deck Collection:** default subscription to [Pishani Decks](https://github.com/j4kub5/pishani-decks), with 18 Polish themed decks and estimated difficulty emoji on deck names and prompts.
+- **Deck visibility:** custom decks first, original shelves hidden by default and optionally restored in Settings.
+- **Dynamic MIX:** deduplicated words from visible playable decks, including custom and synchronized decks; no quiz mode for MIX.
+- **Czółko:** up to ten unique words with individual timers and automatic timeout, independent control preferences and best scores; shared history. Classic remains available.
+- **Progressive Tilt Haptics:** on supported devices, both tilt directions produce increasingly frequent and longer pulses from 25% of the calibrated gesture threshold, followed by the usual distinct confirmation signals. Optional, enabled by default, subject to the master Vibration setting.
+- **UX and reliability:** responsive custom deck titles, preserved statistics on sync, corrected shuffle cycles and format switching, automated tests for deck management and tilt.
+
+The original Tilt, Swipe and Quizmaster modes and the Montgomery brutalist design are inherited from upstream; screenshots below illustrate that shared design.
 
 <p>
   <img src="docs/screenshots/01-home.webp" width="260" alt="Home: deck grid">
@@ -27,14 +42,14 @@ Create, import, export and manage your own word decks in the PWA. New installs s
 
 ## How to play
 
-1. Pick a deck, a mode and a round length (30, 60, 90 or 120 seconds).
+1. Pick a deck and control mode. In Classic, choose a round length (30, 60, 90 or 120 seconds); in Czółko, choose a per-card timer (10, 15, 20, 30, 45 or 60 seconds).
 2. One player puts the phone on their forehead with the screen facing out.
 3. Everyone else describes, acts or hums the word. Just don't say it.
 4. Get as many as you can before the buzzer.
 
 | Mode | Correct | Pass |
 |---|---|---|
-| **Tilt** (classic) | Nod down: screen toward the floor | Look up: screen toward the ceiling |
+| **Tilt** (Classic / Czółko) | Nod down: screen toward the floor | Look up: screen toward the ceiling |
 | **Swipe** | Swipe down | Swipe up |
 
 ### Quiz mode: the autonomous quizmaster
@@ -113,16 +128,17 @@ The style mixes three things: raw civic-concrete architecture, the Swiss Interna
 | Part | Choice |
 |---|---|
 | App | React 19 + TypeScript + Vite. No router, because the app is a small state machine (`src/App.tsx`) |
-| Offline | `vite-plugin-pwa` precaches the whole build, including fonts. There is no backend, so there's nothing that could fail offline |
+| Offline | `vite-plugin-pwa` precaches the build, including fonts. Imported/synchronized decks are stored locally; initial downloads and refreshes need connectivity. |
 | Android | Capacitor 8 wraps the same `dist/`, and `@capacitor/screen-orientation` locks landscape during a round |
-| Tilt | `devicemotion` gravity z-axis → EMA smoothing → hysteresis state machine (`src/game/tilt.ts`) |
-| Storage (v0) | State is kept in memory and mirrored to `localStorage` under one versioned name, `pishani:v0` (`src/store/storage.ts`) |
+| Tilt | Fused `GravitySensor` or `devicemotion` fallback → pitch angle → EMA smoothing → calibrated hysteresis state machine (`src/game/tilt.ts`) |
+| Storage (v0) | Settings and game statistics in `pishani:v0`; custom decks and repository snapshots in separate versioned localStorage records |
 | Sound | Web Audio oscillators, with no audio files |
+| Haptics | Optional `navigator.vibrate()` pulses on supported devices; no amplitude control |
 | CI | GitHub Actions builds the APK and deploys the PWA to Pages |
 
 Why read gravity rather than device orientation angles? A phone standing upright on a forehead sits right where Euler angles hit gimbal lock. See [DECISIONS.md](DECISIONS.md) for the reasoning behind this and every other decision.
 
-The app makes **no network requests**. There's no analytics, no accounts and no telemetry.
+There is no backend, analytics, account or telemetry. Optional HTTPS imports and GitHub subscriptions make network requests, including the default Polish subscription on fresh installs; local decks and downloaded snapshots remain playable offline.
 
 ## Develop
 
@@ -139,7 +155,8 @@ Screenshots are regenerated with `npm install --no-save puppeteer-core`, then `n
 
 ### Getting the APK
 
-- **Release:** every `v*` tag attaches `pishani.apk` to a [GitHub Release](https://github.com/SAQLAINAP/pishani/releases).
+- **Fork releases:** see [this repository's releases](https://github.com/j4kub5/pishani/releases) for available assets. A `v*` tag triggers the Android APK workflow.
+- **Upstream APK:** the [original releases](https://github.com/SAQLAINAP/pishani/releases) belong to SAQLAINAP and do not contain this fork's additions.
 - **Per commit:** every push to `main` uploads a debug APK as an artifact of the *Android APK* workflow.
 
 It's a debug-signed build, so Android will ask you to allow installs from this source.
