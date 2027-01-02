@@ -5,7 +5,7 @@ const control = /[\u0000-\u001f\u007f]/
 const shaPattern = /^[0-9a-f]{40}$/
 const encodedAmbiguity = /%[0-9a-f]{2}/i
 
-function validPath(path: string, max = 4096): boolean {
+export function validPath(path: string, max = 4096): boolean {
   return bytes(path) <= max && !control.test(path) && !path.includes('\\') &&
     !encodedAmbiguity.test(path) && path.split('/').every(p => p !== '' && p !== '.' && p !== '..')
 }

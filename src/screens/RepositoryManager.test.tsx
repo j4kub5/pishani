@@ -31,14 +31,14 @@ async function input(x:HTMLInputElement,value:string){await act(async()=>{Object
 async function click(x:HTMLElement){await act(async()=>x.click())}
 async function submit(){await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))}
 async function waitFor(p:()=>boolean){for(let i=0;i<150;i++){if(p())return;await act(async()=>{await new Promise(r=>setTimeout(r,1))})}throw Error('condition not reached')}
-async function add(h:Awaited<ReturnType<typeof fixture>>,name='owner/decks'){await input(field('GitHub repository'),name);await submit();await waitFor(()=>h.cache.get().sources.length>0&&!h.sync.busy()&&h.cache.get().sources[0].lastAttemptAt!==null)}
+async function add(h:Awaited<ReturnType<typeof fixture>>,name='owner/decks'){await input(field('GitHub repository'),name);await submit();await waitFor(()=>h.cache.get().sources.length>0&&!h.sync.getStatus().busy&&h.cache.get().sources[0].lastAttemptAt!==null)}
 describe('repository manager UI',()=>{
  it('uses explicit defaults, warns about root, and adds/syncs only on submit',async()=>{
   const h=await fixture();await h.render()
   expect(field('Branch').value).toBe('main');expect(field('Directory').value).toBe('decks')
   await input(field('Directory'),'');expect(host.textContent).toMatch(/root/i);await input(field('Directory'),'decks')
   await input(field('GitHub repository'),'owner/decks');expect(h.get).not.toHaveBeenCalled()
-  await submit();await waitFor(()=>h.cache.get().entries.length===1&&!h.sync.busy())
+  await submit();await waitFor(()=>h.cache.get().entries.length===1&&!h.sync.getStatus().busy)
   expect(host.textContent).toContain('Historia Polski');expect(host.textContent).toContain('owner/decks');expect(host.textContent).toMatch(/last successful/i)
   expect(host.textContent).toMatch(/1 added/i);expect(button('Sync now')).toBeTruthy();expect(button('Sync all')).toBeTruthy()
  })
@@ -47,7 +47,7 @@ describe('repository manager UI',()=>{
   await waitFor(()=>!!host.querySelector('[role=alert]'));expect(h.get).not.toHaveBeenCalled();expect(h.cache.get().sources).toEqual([])
   h.get.mockImplementationOnce(async()=>new Response(null,{status:404}))
   await add(h);expect(h.cache.get().sources).toHaveLength(1);expect(h.cache.get().sources[0].failure?.kind).toBe('http')
-  expect(host.textContent).toContain('404');await click(button('Sync now'));await waitFor(()=>h.cache.get().entries.length===1&&!h.sync.busy())
+  expect(host.textContent).toContain('404');await click(button('Sync now'));await waitFor(()=>h.cache.get().entries.length===1&&!h.sync.getStatus().busy)
   await input(field('GitHub repository'),'owner/decks');await submit();await waitFor(()=>/duplicate|overlap/i.test(host.textContent??''))
   expect(h.cache.get().sources).toHaveLength(1)
  })
@@ -55,7 +55,7 @@ describe('repository manager UI',()=>{
   const h=await fixture();await h.render();await add(h)
   const last=h.cache.get().sources[0].lastSuccessAt
   const auto=field('Auto-sync');expect(auto.checked).toBe(true);await click(auto);await waitFor(()=>!h.cache.get().sources[0].auto)
-  h.get.mockImplementationOnce(async()=>new Response(null,{status:500}));await click(button('Sync all'));await waitFor(()=>h.cache.get().sources[0].failure?.kind==='http'&&!h.sync.busy())
+  h.get.mockImplementationOnce(async()=>new Response(null,{status:500}));await click(button('Sync all'));await waitFor(()=>h.cache.get().sources[0].failure?.kind==='http'&&!h.sync.getStatus().busy)
   expect(h.cache.get().sources[0].lastSuccessAt).toBe(last);expect(h.cache.get().entries).toHaveLength(1);expect(host.textContent).toContain('500')
  })
  it('exports original JSON and disconnects/deletes only with confirmation; reconnect retains ID',async()=>{
@@ -93,7 +93,7 @@ describe('repository manager UI',()=>{
   expect(button('Export JSON').disabled).toBe(false)
  })
  it('supports multiple sources with independent stable keys',async()=>{
-  const h=await fixture();await h.render();await add(h);await input(field('GitHub repository'),'owner/other');await submit();await waitFor(()=>h.cache.get().sources.length===2&&!h.sync.busy()&&h.cache.get().entries.length===2)
+  const h=await fixture();await h.render();await add(h);await input(field('GitHub repository'),'owner/other');await submit();await waitFor(()=>h.cache.get().sources.length===2&&!h.sync.getStatus().busy&&h.cache.get().entries.length===2)
   expect(h.cache.get().sources[1].key).toBe(await sourceKey(parseSource('owner/other')));expect(h.cache.get().entries[0].gameId).not.toBe(h.cache.get().entries[1].gameId)
  })
 })
@@ -105,7 +105,7 @@ describe('default Pishani Decks subscription',()=>{
   expect(toggle().checked).toBe(false)
   expect(h.cache.get().sources).toEqual([])
   expect(h.get).not.toHaveBeenCalled()
-  await click(toggle());await waitFor(()=>h.cache.get().entries.length===1&&!h.sync.busy())
+  await click(toggle());await waitFor(()=>h.cache.get().entries.length===1&&!h.sync.getStatus().busy)
   const s=h.cache.get().sources[0],id=h.cache.get().entries[0].gameId
   expect([s.owner,s.repo,s.branch,s.directory,s.auto]).toEqual(['j4kub5','pishani-decks','main','decks',true])
   expect(toggle().checked).toBe(true)
@@ -115,7 +115,7 @@ describe('default Pishani Decks subscription',()=>{
   await click(toggle());await waitFor(()=>h.cache.get().sources.length===0)
   expect(toggle().checked).toBe(false);expect(h.cache.playable()[0].gameId).toBe(id)
   expect(h.cache.get().entries[0].status).toBe('disconnected')
-  await click(toggle());await waitFor(()=>h.cache.get().entries[0].status==='active'&&!h.sync.busy())
+  await click(toggle());await waitFor(()=>h.cache.get().entries[0].status==='active'&&!h.sync.getStatus().busy)
   expect(h.cache.get().sources).toHaveLength(1);expect(h.cache.get().entries[0].gameId).toBe(id)
  })
  it('recognizes an existing manual source without another request or duplicate',async()=>{

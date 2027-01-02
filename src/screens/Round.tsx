@@ -102,7 +102,9 @@ export function Round({
       if (currentWord(L.round) === undefined) return
       // An input at/after the deadline is a timeout, even if the interval has
       // not fired yet. The live flash guard makes this one atomic decision.
-      const v = czolko && performance.now() >= endAt.current ? 'timeout' : input
+      const expired = performance.now() >= endAt.current
+      if (expired && !czolko) { finish(); return }
+      const v = expired ? 'timeout' : input
       if (czolko && v === 'timeout') setLeft(0)
       haptics.current.stop(performance.now())
       const next = answer(L.round, v)

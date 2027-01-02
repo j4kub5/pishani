@@ -108,7 +108,7 @@ export function SetupSheet({
     else if (patch.mode === 'quiz') chosenControl.current = null
     if (patch.gameFormat && chosenControl.current) patch = { ...patch, mode: chosenControl.current }
     store.updateSettings(patch)
-    const s = { ...store.get().settings }
+    const s = store.get().settings
     const path = pathFor((patch.mode ?? mode) === 'quiz', s.quizPlayers === 'solo')
     go(path[path.indexOf(from) + 1] ?? 'go')
   }

@@ -54,11 +54,10 @@ export function createRepoSync(deps:SyncDeps){
     let timedOut=false
     const timer=setTimeout(()=>{timedOut=true;c.abort()},DEADLINE)
     let failure:SyncFailure|null=null
-    let outcome:SyncOutcome='failed'
     try{
       if(stopped(run)||!available())c.abort()
       const result=await downloadSnapshot(claimed,store.get().entries,reserved,{get,signal:c.signal})
-      outcome=await lock(()=>{
+      return await lock(()=>{
         const e=store.get(),s=current(key)
         if(stopped(run)||c.signal.aborted||!safe()||!online()||!s||s.lease?.token!==claimToken)
           throw new RepoRequestError({kind:'cancelled',message:'Synchronization cancelled.'})
@@ -69,10 +68,9 @@ export function createRepoSync(deps:SyncDeps){
         }catch(e){throw new RepoRequestError(storageFailure(e))}
         return 'synced' as const
       })
-      return outcome
     }catch(e){
       failure=timedOut?{kind:'timeout',message:'Synchronization timed out.'}:stopped(run)||c.signal.aborted||!safe()||!online()?{kind:'cancelled',message:'Synchronization cancelled.'}:toSyncFailure(e)
-      outcome=failure.kind==='cancelled'?'cancelled':'failed'
+      const outcome=failure.kind==='cancelled'?'cancelled':'failed'
       const retry=failure.retryNotBefore
       if(retry!==undefined)volatileRetryNotBefore=Math.max(volatileRetryNotBefore,retry)
       try{
@@ -110,7 +108,7 @@ export function createRepoSync(deps:SyncDeps){
       }
     }finally{publish({...status,busy:false})}
   }
-  return {syncOne,syncAll,cancel(){generation++;controller?.abort()},busy:()=>status.busy,getStatus:()=>status,
+  return {syncOne,syncAll,cancel(){generation++;controller?.abort()},getStatus:()=>status,
     subscribe(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn)}}}
 }
 export type RepoSync=ReturnType<typeof createRepoSync>

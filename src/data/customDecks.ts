@@ -61,7 +61,6 @@ export async function fetchDeck(url: string, reserved: ReadonlySet<string>, get:
     return parseDeck(text,reserved)
   }catch(e){
     if(e instanceof RepoRequestError && e.failure.kind==='invalid' && e.message.startsWith('Download exceeds byte limit'))throw new Error('JSON file exceeds 1 MB.')
-    if(e instanceof RepoRequestError && e.failure.kind==='rate-limit')throw new Error(e.message)
     throw e
   }
 }

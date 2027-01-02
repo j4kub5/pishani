@@ -13,6 +13,6 @@ export type Entry = {
   blobSha: string; lastSeenCommit: string; status: 'active' | 'missing' | 'disconnected'
 }
 export type Envelope = { v: 1; sources: Source[]; entries: Entry[]; retryNotBefore: number | null }
-export type Candidate = { path: string; blobSha: string; size: number }
-export type Discovery = { commitSha: string; treeSha: string; unchanged: boolean; candidates: Candidate[] }
+export type Candidate = { path: string; blobSha: string }
+export type Discovery = { commitSha: string; unchanged: boolean; candidates: Candidate[] }
 export type SourceSnapshot = { commitSha: string; unchanged: boolean; entries: Entry[] }

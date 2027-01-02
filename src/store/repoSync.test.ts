@@ -59,7 +59,7 @@ describe('repository sync coordinator',()=>{
     const h=await harness(),d=deferred<Response>()
     h.get.mockImplementationOnce(()=>d.promise)
     const work=h.sync.syncOne(h.a.k,true);await waitFor(()=>h.get.mock.calls.length===1)
-    expect(h.sync.busy()).toBe(true);expect(await h.sync.syncOne(h.a.k,true)).toBe('skipped')
+    expect(h.sync.getStatus().busy).toBe(true);expect(await h.sync.syncOne(h.a.k,true)).toBe('skipped')
     await h.sync.syncAll(true);expect(h.get).toHaveBeenCalledTimes(1)
     const other=createRepoDeckStore(h.backing,h.opts);await other.ready
     const sync=createRepoSync({...h.deps,store:other})

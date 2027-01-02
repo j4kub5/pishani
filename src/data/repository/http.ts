@@ -1,6 +1,6 @@
 import type { SyncFailure } from './types'
 
-export type RequestOptions = { maxBytes:number; signal?:AbortSignal; timeoutMs?:number; budget?:{remaining:number}; get?:typeof fetch; cache?:RequestCache }
+export type RequestOptions = { maxBytes:number; signal?:AbortSignal; budget?:{remaining:number}; get?:typeof fetch; cache?:RequestCache }
 export class RepoRequestError extends Error {
   readonly failure:SyncFailure
   constructor(failure:SyncFailure){super(failure.message);this.failure=failure}
@@ -24,7 +24,7 @@ export function rateLimitUntil(status:number,headers:Headers,now:number):number|
 const cancelBody=(body:ReadableStream<Uint8Array>|null)=>{if(body&&!body.locked)void body.cancel().catch(()=>{})}
 
 export async function requestUtf8(url:string,options:RequestOptions):Promise<{text:string;bytes:number}> {
-  const {maxBytes,signal,budget,get=fetch,cache='default',timeoutMs=15000}=options
+  const {maxBytes,signal,budget,get=fetch,cache='default'}=options
   let address:URL
   try{address=new URL(url)}catch{return reject('invalid','Invalid HTTPS URL.')}
   if(address.protocol!=='https:'||address.username||address.password)reject('invalid','Use an HTTPS URL without credentials.')
@@ -32,7 +32,7 @@ export async function requestUtf8(url:string,options:RequestOptions):Promise<{te
   const controller=new AbortController()
   let expired=false
   const cancel=()=>controller.abort()
-  const timer=setTimeout(()=>{expired=true;cancel()},timeoutMs)
+  const timer=setTimeout(()=>{expired=true;cancel()},15000)
   signal?.addEventListener('abort',cancel,{once:true})
   let abortHandler:()=>void=()=>{}
   const aborted=new Promise<never>((_,fail)=>{
@@ -51,7 +51,8 @@ export async function requestUtf8(url:string,options:RequestOptions):Promise<{te
     response=await race(received)
     checkAbort()
     if(!response.ok){
-      const retryNotBefore=rateLimitUntil(response.status,response.headers,Date.now())
+      const github=address.hostname==='api.github.com'||address.hostname==='raw.githubusercontent.com'
+      const retryNotBefore=github?rateLimitUntil(response.status,response.headers,Date.now()):null
       if(retryNotBefore!==null)throw new RepoRequestError({kind:'rate-limit',message:'GitHub rate limit reached (HTTP '+response.status+').',retryNotBefore})
       reject('http','Download failed (HTTP '+response.status+').')
     }
@@ -85,7 +86,7 @@ export async function requestUtf8(url:string,options:RequestOptions):Promise<{te
     else if(response)cancelBody(response.body)
   }
 }
-export async function requestJson<T>(url:string,options:RequestOptions):Promise<T>{
+export async function requestJson(url:string,options:RequestOptions):Promise<unknown>{
   const {text}=await requestUtf8(url,options)
-  try{return JSON.parse(text.replace(/^\uFEFF/,'')) as T}catch{return reject('invalid','Invalid JSON file.')}
+  try{return JSON.parse(text.replace(/^\uFEFF/,''))}catch{return reject('invalid','Invalid JSON file.')}
 }

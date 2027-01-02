@@ -39,7 +39,7 @@ describe('safe foreground lifecycle',()=>{
   await act(async()=>{host.querySelector('button')!.click()})
   await render({view:'home',setupOpen:true},h.deps)
   resolve(response('https://example.com/branches/main'))
-  await waitFor(()=>!sync.busy());expect(h.store.get().entries).toEqual([])
+  await waitFor(()=>!sync.getStatus().busy);expect(h.store.get().entries).toEqual([])
   expect(h.get).toHaveBeenCalledTimes(1)
   await render({view:'unsafe',setupOpen:false},h.deps)
   h.env.now+=HOUR;await event('online');expect(h.get).toHaveBeenCalledTimes(1)

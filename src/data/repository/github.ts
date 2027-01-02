@@ -1,9 +1,9 @@
 import type { SourceConfig, Source, Entry, Discovery, SourceSnapshot, Candidate } from './types'
-import { branchUrl, treeUrl, rawUrl, isInternalId, gameId } from './identity'
+import { branchUrl, treeUrl, rawUrl, isInternalId, gameId, validPath } from './identity'
 import { requestJson, requestUtf8, RepoRequestError, toSyncFailure } from './http'
 import { normalizeDeck, parseDeck, MAX_DECK_BYTES } from '../customDecks'
 
-export type GitHubOptions={get?:typeof fetch;signal:AbortSignal;forceFull?:boolean}
+export type GitHubOptions={get?:typeof fetch;signal:AbortSignal}
 const API_LIMIT=8_000_000, TOTAL_LIMIT=2_000_000
 function invalid(message:string):never {throw new RepoRequestError({kind:'invalid',message})}
 function obj(v:unknown):Record<string,unknown>{
@@ -15,21 +15,19 @@ function sha(v:unknown):string{
   return v
 }
 function pathOf(v:unknown):string{
-  if(typeof v!=='string'||!v||new TextEncoder().encode(v).length>4096||
-    /[\u0000-\u001f\u007f\\]/.test(v)||/%[0-9a-f]{2}/i.test(v)||
-    v.split('/').some(p=>!p||p==='.'||p==='..'))return invalid('Invalid Git tree path.')
+  if(typeof v!=='string'||!validPath(v))return invalid('Invalid Git tree path.')
   return v
 }
 function checkAbort(signal:AbortSignal):void{
   if(signal.aborted)throw new RepoRequestError({kind:'cancelled',message:'Download cancelled.'})
 }
-export async function discover(config:SourceConfig,lastSuccessfulCommit:string|null,options:GitHubOptions):Promise<Discovery>{
-  const {get,signal,forceFull}=options
+export async function discover(config:SourceConfig,lastSuccessfulCommit:string|null,options:GitHubOptions,forceFull=false):Promise<Discovery>{
+  const {get,signal}=options
   const request={get,signal,maxBytes:API_LIMIT,cache:'no-store' as const}
-  const branch=obj(await requestJson<unknown>(branchUrl(config),request))
+  const branch=obj(await requestJson(branchUrl(config),request))
   const commit=obj(branch.commit), commitSha=sha(commit.sha),treeSha=sha(obj(obj(commit.commit).tree).sha)
-  if(commitSha===lastSuccessfulCommit&&!forceFull)return {commitSha,treeSha,unchanged:true,candidates:[]}
-  const listing=obj(await requestJson<unknown>(treeUrl(config,treeSha),request))
+  if(commitSha===lastSuccessfulCommit&&!forceFull)return {commitSha,unchanged:true,candidates:[]}
+  const listing=obj(await requestJson(treeUrl(config,treeSha),request))
   if(listing.sha!==treeSha||listing.truncated!==false||!Array.isArray(listing.tree)||listing.tree.length>100000)
     return invalid('Incomplete or malformed Git tree listing.')
   const paths=new Set<string>(),candidates:Candidate[]=[]
@@ -48,7 +46,7 @@ export async function discover(config:SourceConfig,lastSuccessfulCommit:string|n
     if(typeof size!=='number'||!Number.isSafeInteger(size)||size<0||size>MAX_DECK_BYTES)return invalid('Invalid or oversized deck file: '+path)
     total+=size
     if(total>TOTAL_LIMIT||candidates.length>=100)return invalid('Repository deck listing exceeds size or file count limit.')
-    candidates.push({path,blobSha,size})
+    candidates.push({path,blobSha})
   }
   if(!directoryExists){
     if(candidates.length)return invalid('Incomplete Git tree directory listing.')
@@ -56,11 +54,11 @@ export async function discover(config:SourceConfig,lastSuccessfulCommit:string|n
   }
   candidates.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0)
   checkAbort(signal)
-  return {commitSha,treeSha,unchanged:false,candidates}
+  return {commitSha,unchanged:false,candidates}
 }
 export async function downloadSnapshot(source:Source,previous:readonly Entry[],reserved:ReadonlySet<string>,options:GitHubOptions):Promise<SourceSnapshot>{
   const config:SourceConfig={owner:source.owner,repo:source.repo,branch:source.branch,directory:source.directory}
-  const listing=await discover(config,source.lastSuccessfulCommit,{...options,forceFull:!!source.failure||options.forceFull})
+  const listing=await discover(config,source.lastSuccessfulCommit,options,!!source.failure)
   if(listing.unchanged)return {commitSha:listing.commitSha,unchanged:true,entries:[]}
   const prior=previous.filter(e=>e.sourceKey===source.key),ids=new Set<string>(),entries:Entry[]=[]
   const budget={remaining:TOTAL_LIMIT}
