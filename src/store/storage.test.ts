@@ -63,3 +63,60 @@ describe('storage', () => {
     expect(s.get().settings.sound).toBe(false)
   })
 })
+
+it('defaults original shelves to hidden for fresh, old or malformed settings and persists explicit choices', () => {
+  expect(parse(null).settings.showBuiltInDecks).toBe(false)
+  expect(parse('{"v":0,"settings":{"mode":"swipe"}}').settings.showBuiltInDecks).toBe(false)
+  expect(parse('{"v":0,"settings":{"showBuiltInQuizzes":"false"}}').settings.showBuiltInDecks).toBe(false)
+  const backing = memory()
+  const a = createStore(backing)
+  a.recordRound({deckId:'cities',mode:'swipe',seconds:60,shown:1,score:1,at:42},[{word:'Oslo',verdict:'correct'}])
+  a.updateSettings({showBuiltInDecks:true})
+  const restored = createStore(backing).get()
+  expect(restored.settings.showBuiltInDecks).toBe(true)
+  expect(restored.best.cities).toBe(1)
+  expect(restored.seen.cities).toEqual(['Oslo'])
+  expect(restored.history).toHaveLength(1)
+})
+
+it('migrates the old quiz visibility setting; the explicit new setting wins',()=>{
+  expect(parse('{"v":0,"settings":{"showBuiltInQuizzes":false}}').settings.showBuiltInDecks).toBe(false)
+  expect(parse('{"v":0,"settings":{"showBuiltInQuizzes":true,"showBuiltInDecks":false}}').settings.showBuiltInDecks).toBe(false)
+  expect(parse('{"v":0,"settings":{"showBuiltInQuizzes":false,"showBuiltInDecks":true}}').settings.showBuiltInDecks).toBe(true)
+  expect(parse('{"v":0,"settings":{"showBuiltInDecks":"false"}}').settings.showBuiltInDecks).toBe(false)
+  expect(parse('{"v":0,"settings":{"showBuiltInQuizzes":true}}').settings.showBuiltInDecks).toBe(true)
+})
+
+it('defaults to Classic, migrates legacy control, and remembers each format independently',()=>{
+ const b=memory()
+ b.setItem(STORAGE_NAME,JSON.stringify({v:0,settings:{mode:'swipe',seconds:90},best:{cities:12},history:[],seen:{cities:['Oslo']}}))
+ const a=createStore(b)
+ expect(a.get().settings).toMatchObject({gameFormat:'classic',classicControl:'swipe',czolkoControl:'tilt',czolkoSeconds:30,seconds:90})
+ a.updateSettings({gameFormat:'czolko',mode:'tilt',czolkoSeconds:15})
+ a.updateSettings({gameFormat:'classic'})
+ expect(createStore(b).get().settings).toMatchObject({gameFormat:'classic',classicControl:'swipe',czolkoControl:'tilt',czolkoSeconds:15,seconds:90})
+ expect(parse('{"v":0,"settings":{"gameFormat":"wrong","czolkoSeconds":99}}').settings).toMatchObject({gameFormat:'classic',czolkoSeconds:30})
+})
+it('keeps Czółko records separate while sharing seen words and history',()=>{
+ const b=memory(),s=createStore(b)
+ const rec={deckId:'cities',mode:'swipe' as const,seconds:30,score:12,shown:15,at:1}
+ s.recordRound(rec,[{word:'Oslo',verdict:'correct'}])
+ expect(s.recordRound({...rec,format:'czolko',score:2,shown:3,at:2},[{word:'Rome',verdict:'timeout'}])).toBe(true)
+ const saved=createStore(b).get()
+ expect(saved.best.cities).toBe(12)
+ expect(saved.czolkoBest.cities).toBe(2)
+ expect(saved.seen.cities).toEqual(['Oslo','Rome'])
+ expect(saved.history[0]).toMatchObject({format:'czolko',score:2})
+ expect(saved.history[1].format??'classic').toBe('classic')
+ s.resetStats();expect(s.get().czolkoBest).toEqual({})
+})
+
+
+it('migrates and persists progressive tilt haptics independently of master vibration', () => {
+  expect(parse(null).settings.progressiveTiltHaptics).toBe(true)
+  expect(parse('{"v":0,"settings":{"vibration":false}}').settings).toMatchObject({vibration:false,progressiveTiltHaptics:true})
+  expect(parse('{"v":0,"settings":{"progressiveTiltHaptics":"false"}}').settings.progressiveTiltHaptics).toBe(true)
+  const b=memory(); const s=createStore(b)
+  s.updateSettings({progressiveTiltHaptics:false}); s.updateSettings({vibration:false}); s.updateSettings({vibration:true})
+  expect(createStore(b).get().settings.progressiveTiltHaptics).toBe(false)
+})

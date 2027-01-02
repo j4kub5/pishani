@@ -1,4 +1,8 @@
 import type { Deck } from './types'
+import type { Entry } from './repository/types'
+import { store } from '../store/storage'
+import { createRepoDeckStore } from '../store/repoDeckStore'
+import { browserStorage, createCustomDeckStore } from '../store/customDeckStore'
 import { moviesIndian } from './decks/moviesIndian'
 import { moviesIntl } from './decks/moviesIntl'
 import { actorsIndian } from './decks/actorsIndian'
@@ -97,8 +101,8 @@ export const MIX_ID = 'mix'
 export const MIX: PlayableDeck = {
   id: MIX_ID,
   title: 'Mix',
-  tag: 'Everything',
-  blurb: 'Every deck in one pile. Pure chaos.',
+  tag: 'Visible word decks',
+  blurb: 'Words from every visible deck. Pure chaos.',
   tone: 'ink',
   // A Set because a word can legitimately live in two decks (a film and its TV show).
   words: [...new Set(DECKS.flatMap((d) => d.words))],
@@ -177,9 +181,40 @@ export const QUIZ_ONLY: PlayableDeck[] = [
 /** Every section of every collection, flattened. */
 export const SECTIONS: PlayableDeck[] = DECKS.flatMap((d) => d.sections ?? [])
 
+export const reservedDeckIds = new Set([...DECKS, ...SECTIONS, ...QUIZ_ONLY, MIX].map(d => d.id))
+export const customDeckStore = createCustomDeckStore(browserStorage(), reservedDeckIds, () => repoDeckStore.hasExternalChange())
+export const repoDeckStore = createRepoDeckStore(browserStorage(), {
+  reserved: reservedDeckIds,
+  localIds: () => new Set(customDeckStore.get().map(d => d.id)),
+  localStale: customDeckStore.hasExternalChange,
+})
+export function playableRepoDeck(entry: Entry): PlayableDeck {
+  return { ...entry.deck, id: entry.gameId, tone: 'paper' }
+}
+export function playableCustomDeck(deck: Deck): PlayableDeck {
+  return { ...deck, tone: 'paper' }
+}
+
+/** The visible word pool; MIX's identity and built-in baseline never change. */
+export function visibleMix(showBuiltInDecks = store.get().settings.showBuiltInDecks): PlayableDeck {
+  return {
+    ...MIX,
+    words: [...new Set([
+      ...(showBuiltInDecks ? MIX.words : []),
+      ...customDeckStore.get().flatMap(d => d.words),
+      ...repoDeckStore.playable().flatMap(e => e.deck.words),
+    ])],
+  }
+}
+
 export function deckById(id: string): PlayableDeck | undefined {
-  if (id === MIX_ID) return MIX
-  return DECKS.find((d) => d.id === id) ?? SECTIONS.find((d) => d.id === id) ?? QUIZ_ONLY.find((d) => d.id === id)
+  if (id === MIX_ID) return visibleMix()
+  const builtIn = DECKS.find((d) => d.id === id) ?? SECTIONS.find((d) => d.id === id) ?? QUIZ_ONLY.find((d) => d.id === id)
+  if (builtIn) return builtIn
+  const custom = customDeckStore.get().find(d => d.id === id)
+  if (custom) return playableCustomDeck(custom)
+  const remote = repoDeckStore.playable().find(e => e.gameId === id)
+  return remote && playableRepoDeck(remote)
 }
 
 /** The collection a section belongs to (or the deck itself). */

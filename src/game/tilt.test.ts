@@ -109,3 +109,36 @@ describe('tilt detector', () => {
     expect(normaliseZ(5, false)).toBe(5)
   })
 })
+
+
+describe('eligible tilt progress', () => {
+  it.each(['low','med','high'] as const)('uses calibrated asymmetric thresholds (%s)', sensitivity => {
+    const cfg = {...tiltConfig(sensitivity), smoothing: 1}
+    const det = createTiltDetector(cfg)
+    det.push(12, 0); det.calibrate()
+    det.push(12 - cfg.fire / 4, 16)
+    expect(det.progress).toBeCloseTo(.25)
+    det.push(12 + cfg.fire * cfg.upScale / 2, 32)
+    expect(det.progress).toBeCloseTo(.5)
+    det.push(12, 48); expect(det.progress).toBe(0)
+  })
+  it('suppresses progress after a verdict and during opposite lock', () => {
+    const det = createTiltDetector({...tiltConfig('med'), smoothing: 1})
+    det.push(-40, 0); expect(det.progress).toBe(1)
+    expect(det.push(-40, 32)).toBe('correct'); expect(det.progress).toBe(0)
+    det.push(-20, 50); expect(det.progress).toBe(0)
+    det.push(0, 60); det.push(0, 220)
+    det.push(20, 240); expect(det.progress).toBe(0)
+    det.push(20, 320); expect(det.progress).toBeGreaterThan(.25)
+  })
+})
+
+
+it('does not resume guidance merely because the detector rearmed at a residual tilt', () => {
+  const det = createTiltDetector({...tiltConfig('med'), smoothing:1})
+  det.push(-40,0); expect(det.push(-40,32)).toBe('correct')
+  det.push(-12,50); det.push(-12,210)
+  expect(det.progress).toBe(0)
+  det.push(-10,230); expect(det.progress).toBe(0)
+  det.push(0,250); det.push(-12,270); expect(det.progress).toBeCloseTo(12/35)
+})

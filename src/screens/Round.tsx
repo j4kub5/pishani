@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RoundSpec } from '../App'
-import { deckById } from '../data'
-import { answer, currentWord, score, startRound, type Answer, type RoundState } from '../game/round'
+import { deckById, MIX_ID, reservedDeckIds } from '../data'
+import { answer, currentWord, score, startRound, type Answer, type RoundState, type RoundVerdict } from '../game/round'
 import { buildQueue } from '../game/shuffle'
 import { classifySwipe } from '../game/swipe'
-import { createTiltDetector, tiltConfig, type Verdict } from '../game/tilt'
-import { buzz } from '../lib/haptics'
+import { createTiltDetector, tiltConfig } from '../game/tilt'
+import { buzz, createProgressiveHaptics } from '../lib/haptics'
 import { useBack } from '../lib/back'
 import { streamPitch } from '../lib/motion'
 import { isTouch, unlockOrientation } from '../lib/platform'
 import { sfx } from '../lib/sound'
 import { holdScreenOn, releaseScreen } from '../lib/wakelock'
-import { store } from '../store/storage'
+import { store, CZOLKO_COUNT } from '../store/storage'
 import { FitText } from '../ui/FitText'
 import { CloseIcon } from '../ui/Icons'
 
@@ -34,16 +34,26 @@ export function Round({
   onQuit: () => void
   onDone: (answers: Answer[], isBest: boolean) => void
 }) {
-  const deck = deckById(spec.deckId)!
+  // Snapshot both deck and queue once, so a changing MIX never alters a running round.
+  const [deck] = useState(() => deckById(spec.deckId)!)
+  const custom = deck.id === MIX_ID || !reservedDeckIds.has(deck.id)
   const settings = store.get().settings
+  const czolko = spec.format === 'czolko'
 
-  const [round, setRound] = useState<RoundState>(() =>
-    startRound(buildQueue(deck.words, store.get().seen[deck.id] ?? []).queue),
-  )
+  const [bag] = useState(() => {
+    const previous = store.get().seen[deck.id] ?? []
+    const bag = buildQueue(deck.words, previous)
+    // Keep seen words outside today's visible pool; reset only this pool's cycle.
+    const pool = new Set(deck.words)
+    return { queue: czolko ? [...new Set(bag.queue)].slice(0, CZOLKO_COUNT) : bag.queue, seenBase: deck.id === MIX_ID
+      ? [...previous.filter(w => !pool.has(w)), ...bag.seen]
+      : bag.seen }
+  })
+  const [round, setRound] = useState<RoundState>(() => startRound(bag.queue))
   const [phase, setPhase] = useState<Phase>('ready')
   const [count, setCount] = useState(3)
   const [left, setLeft] = useState(spec.seconds * 1000)
-  const [flash, setFlash] = useState<Verdict | null>(null)
+  const [flash, setFlash] = useState<RoundVerdict | null>(null)
   const [sensor, setSensor] = useState<Sensor>(spec.mode === 'tilt' ? 'waiting' : 'missing')
   const [quitArmed, setQuitArmed] = useState(false)
 
@@ -58,9 +68,12 @@ export function Round({
   }
   const detector = useRef(createTiltDetector(tiltConfig(settings.sensitivity)))
   const endAt = useRef(0)
+  const haptics = useRef(createProgressiveHaptics())
+  const hapticsBlockedUntil = useRef(0)
 
   const finish = useCallback(() => {
     if (live.current.phase === 'timeup') return
+    haptics.current.stop(performance.now())
     live.current.phase = 'timeup'
     setPhase('timeup')
     if (settings.sound) sfx.end()
@@ -70,36 +83,51 @@ export function Round({
       {
         deckId: deck.id,
         mode: spec.mode,
+        ...(czolko ? {format: 'czolko' as const} : {}),
         seconds: spec.seconds,
         score: score(answers),
         shown: answers.length,
         at: Date.now(),
       },
       answers,
+      bag.seenBase,
     )
     later(() => onDone(answers, isBest), TIMEUP_MS)
-  }, [deck.id, spec, settings, onDone])
+  }, [deck.id, spec, settings, onDone, bag.seenBase, czolko])
 
   const decide = useCallback(
-    (v: Verdict) => {
+    (input: RoundVerdict) => {
       const L = live.current
       if (L.phase !== 'play' || L.flash) return
       if (currentWord(L.round) === undefined) return
+      // An input at/after the deadline is a timeout, even if the interval has
+      // not fired yet. The live flash guard makes this one atomic decision.
+      const expired = performance.now() >= endAt.current
+      if (expired && !czolko) { finish(); return }
+      const v = expired ? 'timeout' : input
+      if (czolko && v === 'timeout') setLeft(0)
+      haptics.current.stop(performance.now())
       const next = answer(L.round, v)
       // Write the ref now, not on the next render: a second event in the same
       // frame must see the flash and be ignored.
       live.current = { ...L, round: next, flash: v }
       setRound(next)
       setFlash(v)
-      if (settings.sound) (v === 'correct' ? sfx.correct : sfx.pass)()
+      if (settings.sound) (v === 'correct' ? sfx.correct : v === 'timeout' ? sfx.buzzer : sfx.pass)()
       if (settings.vibration) buzz(v === 'correct' ? 45 : [20, 50, 20])
       later(() => {
+        if (live.current.phase !== 'play') return
+        if (czolko) {
+          // Time spent showing feedback never consumes the next card's time.
+          endAt.current = performance.now() + spec.seconds * 1000
+          setLeft(spec.seconds * 1000)
+        }
         live.current.flash = null
         setFlash(null)
         if (currentWord(live.current.round) === undefined) finish()
       }, FLASH_MS)
     },
-    [settings, finish],
+    [settings, finish, czolko, spec.seconds],
   )
 
   const beginCountdown = useCallback(() => {
@@ -118,6 +146,7 @@ export function Round({
       live.current.phase = 'play'
       setPhase('play')
       if (settings.sound) sfx.go()
+      hapticsBlockedUntil.current = performance.now() + 80
       if (settings.vibration) buzz(80)
     }, 3000)
   }, [settings, spec.seconds])
@@ -125,11 +154,15 @@ export function Round({
   // Screen on for the whole round; the lock drops when the tab hides, so re-take it.
   useEffect(() => {
     void holdScreenOn()
-    const onVis = () => document.visibilityState === 'visible' && void holdScreenOn()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void holdScreenOn()
+      else haptics.current.stop(performance.now())
+    }
     document.addEventListener('visibilitychange', onVis)
     const pending = timers.current
     return () => {
       document.removeEventListener('visibilitychange', onVis)
+      haptics.current.stop(performance.now())
       pending.forEach(clearTimeout)
       releaseScreen()
       void unlockOrientation()
@@ -157,21 +190,31 @@ export function Round({
             uprightSince ??= now
             if (now - uprightSince >= UPRIGHT_HOLD_MS) beginCountdown()
           } else uprightSince = null
-        } else if (p === 'play' && v) decide(v)
+        } else if (p === 'play' && v) {
+          haptics.current.stop(performance.now())
+          decide(v)
+        } else {
+          const at = performance.now()
+          const eligible = p === 'play' && !live.current.flash && settings.vibration && settings.progressiveTiltHaptics
+            && !document.hidden && at >= hapticsBlockedUntil.current && at < endAt.current
+          haptics.current.update(eligible ? detector.current.progress : 0, at)
+        }
       },
       () => {},
     )
     return () => {
       clearTimeout(missing)
+      haptics.current.stop(performance.now())
       stop()
     }
-  }, [spec.mode, beginCountdown, decide])
+  }, [spec.mode, beginCountdown, decide, settings.vibration, settings.progressiveTiltHaptics])
 
   // Clock. Driven off an absolute end time so a janky frame can't stretch the round.
   useEffect(() => {
     if (phase !== 'play') return
     let lastSec = Math.ceil(spec.seconds)
     const id = window.setInterval(() => {
+      if (live.current.phase !== 'play' || (czolko && live.current.flash)) return
       const rem = endAt.current - performance.now()
       setLeft(Math.max(0, rem))
       const sec = Math.ceil(rem / 1000)
@@ -180,12 +223,12 @@ export function Round({
         if (sec <= 10 && sec > 0 && settings.sound) sfx.tick()
       }
       if (rem <= 0) {
-        clearInterval(id)
-        finish()
+        if (czolko) decide('timeout')
+        else { clearInterval(id); finish() }
       }
     }, 100)
     return () => clearInterval(id)
-  }, [phase, spec.seconds, settings.sound, finish])
+  }, [phase, spec.seconds, settings.sound, finish, czolko, decide])
 
   // Keyboard, for desktop play and testing: ↓ / space = correct, ↑ = pass.
   useEffect(() => {
@@ -201,14 +244,15 @@ export function Round({
   }, [decide, beginCountdown])
 
   // Swipe works in every mode — it's the fallback when there's no sensor.
-  const drag = useRef<{ x: number; y: number; t: number } | null>(null)
+  const drag = useRef<{ x: number; y: number; t: number; index: number } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
-    drag.current = { x: e.clientX, y: e.clientY, t: performance.now() }
+    if (czolko && (live.current.phase !== 'play' || live.current.flash)) return
+    drag.current = { x: e.clientX, y: e.clientY, t: performance.now(), index: live.current.round.index }
   }
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current
     drag.current = null
-    if (!d) return
+    if (!d || (czolko && d.index !== live.current.round.index)) return
     const v = classifySwipe(e.clientX - d.x, e.clientY - d.y, performance.now() - d.t)
     if (v) decide(v)
   }
@@ -245,7 +289,7 @@ export function Round({
   if (phase === 'ready') {
     const tilt = spec.mode === 'tilt' && sensor !== 'missing'
     return (
-      <div className="stage tone-concrete" onClick={beginCountdown}>
+      <div className={`stage tone-concrete${custom ? " custom-deck-stage" : ""}`} onClick={beginCountdown}>
         <div className="stage-bar mono">
           {quitButton}
           <span>
@@ -279,7 +323,7 @@ export function Round({
         <span className="ghost" aria-hidden="true">
           {deck.title}
         </span>
-        <span className="vertical mono">{spec.seconds} sec round</span>
+        <span className="vertical mono">{czolko ? `Czółko · ${bag.queue.length} cards · ${spec.seconds}s each` : `${spec.seconds} sec round`}</span>
       </div>
     )
   }
@@ -307,7 +351,7 @@ export function Round({
 
   return (
     <div
-      className="stage play tone-paper"
+      className={`stage play tone-paper${custom ? " custom-deck-stage" : ""}`}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={() => (drag.current = null)}
@@ -324,8 +368,9 @@ export function Round({
       </div>
 
       <div className="slab word-slab">
+        {czolko && <div className="czolko-progress" aria-hidden="true"><span style={{width: `${Math.max(0, Math.min(100, left / (spec.seconds * 1000) * 100))}%`}} /></div>}
         <span className="word-index mono">
-          {String(round.index + 1).padStart(2, '0')} · {deck.title}
+          {String(Math.min(round.index + 1, bag.queue.length)).padStart(2, '0')}{czolko && `/${String(bag.queue.length).padStart(2, '0')} · CZÓŁKO`} · {deck.title}
         </span>
         {showManual && (
           <div className="swipe-hints mono" aria-hidden="true">
@@ -333,7 +378,7 @@ export function Round({
             <span>↓ correct</span>
           </div>
         )}
-        {word && <FitText text={word} />}
+        {word && <FitText text={word} wrapLongWords={custom} />}
       </div>
 
       {showManual && (
@@ -360,7 +405,7 @@ export function Round({
       {flash && lastAnswer && (
         <div className={`flood ${flash}`} role="status">
           <span className="mono">{lastAnswer.word}</span>
-          <span className="flood-word">{flash === 'correct' ? 'Got it' : 'Pass'}</span>
+          <span className="flood-word">{flash === 'correct' ? 'Got it' : flash === 'timeout' ? 'Timeout' : 'Pass'}</span>
         </div>
       )}
       {phase === 'timeup' && (
@@ -368,7 +413,7 @@ export function Round({
           <span className="mono">
             {score(round.answers)} correct · {round.answers.length} shown
           </span>
-          <span className="flood-word">Time.</span>
+          <span className="flood-word">{czolko ? 'Round over.' : 'Time.'}</span>
         </div>
       )}
     </div>

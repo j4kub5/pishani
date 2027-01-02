@@ -73,11 +73,16 @@ export interface TiltDetector {
   push(pitch: number, at: number): Verdict | null
   /** Smoothed pitch, for the "hold it upright" check on the ready screen. */
   readonly level: number
+  /** Eligible gesture progress relative to calibration and direction-specific threshold. */
+  readonly progress: number
 }
 
 export function createTiltDetector(cfg: TiltConfig): TiltDetector {
   let ema: number | null = null
   let baseline = 0
+  let sampledAt = 0
+  // Guidance alone must wait for a return to the quiet zone after a verdict.
+  let guidanceBlocked = false
   let armed = true
   let calmSince: number | null = null
   let last: Verdict | null = null
@@ -88,6 +93,7 @@ export function createTiltDetector(cfg: TiltConfig): TiltDetector {
   return {
     calibrate() {
       baseline = ema ?? 0
+      guidanceBlocked = false
       armed = true
       calmSince = null
       last = null
@@ -96,9 +102,18 @@ export function createTiltDetector(cfg: TiltConfig): TiltDetector {
     get level() {
       return ema ?? 0
     },
+    get progress() {
+      if (!armed || guidanceBlocked || ema === null) return 0
+      const d = ema - baseline
+      const dir: Verdict = d < 0 ? 'correct' : 'pass'
+      if (last !== null && dir !== last && sampledAt < oppositeFrom) return 0
+      return Math.min(1, Math.abs(d) / (d < 0 ? cfg.fire : cfg.fire * cfg.upScale))
+    },
     push(pitch, at) {
+      sampledAt = at
       ema = ema === null ? pitch : ema + cfg.smoothing * (pitch - ema)
       const d = ema - baseline
+      if (Math.abs(d) < .25 * (d < 0 ? cfg.fire : cfg.fire * cfg.upScale)) guidanceBlocked = false
 
       if (!armed) {
         if (Math.abs(d) < cfg.rearm) {
@@ -128,6 +143,7 @@ export function createTiltDetector(cfg: TiltConfig): TiltDetector {
       if (at - pending.since < cfg.holdMs) return null
 
       armed = false
+      guidanceBlocked = true
       calmSince = null
       pending = null
       last = dir

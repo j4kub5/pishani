@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { RoundSpec } from '../App'
-import { DECKS, MIX, QUIZ_ONLY, type PlayableDeck } from '../data'
+import { DECKS, MIX, visibleMix, QUIZ_ONLY, customDeckStore, repoDeckStore, playableCustomDeck, playableRepoDeck, type PlayableDeck } from '../data'
 import { exitApp, useBack } from '../lib/back'
 import { canTilt } from '../lib/platform'
 import { store } from '../store/storage'
-import { useSave } from '../store/useStore'
+import { useExternalDeckChange, useSave, useRepoDecks } from '../store/useStore'
 import { DeckArt } from '../ui/DeckArt'
 import { GearIcon, ThemeIcon } from '../ui/Icons'
 import { SetupSheet } from './SetupSheet'
+import { RepoDeckStatus } from '../ui/RepoDeckStatus'
+import type { Entry } from '../data/repository/types'
+import './repositoryManager.css'
 
 // Index numbers stay as a Swiss grid device, but never as "02/17" or a card
 // count — totals make the content feel finite.
@@ -38,9 +41,22 @@ function toggleTheme() {
   store.updateSettings({ theme: dark ? 'light' : 'dark' })
 }
 
-export function Home({ onStart, onSettings }: { onStart: (s: RoundSpec) => void; onSettings: () => void }) {
+export function Home({ onStart, onSettings, onManageDecks, onSetupOpenChange }: { onStart: (s: RoundSpec) => void; onSettings: () => void; onManageDecks: () => void; onSetupOpenChange?: (open: boolean) => void }) {
   const save = useSave()
+  const best = save.settings.gameFormat === 'czolko' ? save.czolkoBest : save.best
+  const externalChange = useExternalDeckChange()
+  const customDecks = useSyncExternalStore(customDeckStore.subscribe, customDeckStore.get)
+  useRepoDecks()
+  const mix = visibleMix(save.settings.showBuiltInDecks)
+  const groups = new Map<string, {entry: Entry; index: number}[]>()
+  repoDeckStore.playable().forEach((entry, i) => {
+    const group = groups.get(entry.sourceKey) ?? []
+    group.push({entry, index: DECKS.length + QUIZ_ONLY.length + 2 + customDecks.length + i})
+    groups.set(entry.sourceKey, group)
+  })
   const [picked, setPicked] = useState<{ deck: PlayableDeck; index: number } | null>(null)
+  const pick = (value: { deck: PlayableDeck; index: number }) => { onSetupOpenChange?.(true); setPicked(value) }
+  const closeSetup = () => { onSetupOpenChange?.(false); setPicked(null) }
   const [leaving, setLeaving] = useState(false)
   const [intro] = useState(() => {
     const first = !introPlayed
@@ -82,30 +98,60 @@ export function Home({ onStart, onSettings }: { onStart: (s: RoundSpec) => void;
           </div>
         </header>
 
-        <div className="decks mix-row" style={{ '--i': 0 } as React.CSSProperties}>
-          <DeckSlab deck={MIX} index={1} best={save.best[MIX.id]} onPick={setPicked} />
-        </div>
+        <section className="shelf" aria-label="My decks" style={{ '--i': 0 } as React.CSSProperties}>
+          <h2 className="section-label">My decks</h2>
+          {externalChange && <p role="status">Decks changed in another tab. <button className="link mono" onClick={() => window.location.reload()}>Reload</button></p>}
+          <div className="decks">
+            {customDecks.map((d, i) => (
+              <DeckSlab key={d.id} deck={playableCustomDeck(d)} index={DECKS.length + QUIZ_ONLY.length + 2 + i}
+                best={best[d.id]} onPick={pick} custom />
+            ))}
+            <button className="slab deck tone-paper" onClick={onManageDecks}>
+              <span className="deck-title">+ Add / manage decks</span>
+              <span className="deck-tag">File · URL · Text · GitHub</span>
+            </button>
+          </div>
+          {[...groups].map(([key, group]) => {
+            const {owner, repo, branch, directory} = group[0].entry.config
+            const title = `GitHub · ${owner}/${repo} · ${branch}${directory ? ' / ' + directory : ''}`
+            return (
+              <section className="repo-shelf" key={key} aria-label={title}>
+                <h3 className="section-label">{title}</h3>
+                <div className="decks">
+                  {group.map(({entry, index}) => (
+                    <DeckSlab key={entry.gameId} deck={playableRepoDeck(entry)} index={index}
+                      best={best[entry.gameId]} onPick={pick} custom repoEntry={entry} />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </section>
 
-        {SHELVES.map((shelf, n) => (
-          <section className="shelf" key={shelf.title} aria-label={shelf.title} style={{ '--i': n + 1 } as React.CSSProperties}>
+        {mix.words.length > 0 && <div className="decks mix-row" style={{ '--i': 1 } as React.CSSProperties}>
+          <DeckSlab deck={mix} index={1} best={best[MIX.id]} onPick={pick} />
+        </div>}
+
+        {save.settings.showBuiltInDecks && SHELVES.map((shelf, n) => (
+          <section className="shelf" key={shelf.title} aria-label={shelf.title} style={{ '--i': n + 2 } as React.CSSProperties}>
             <h2 className="section-label">{shelf.title}</h2>
             <div className="decks">
               {shelf.ids.map((id) => {
                 const d = byId.get(id)!
-                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={save.best[id]} onPick={setPicked} />
+                return <DeckSlab key={id} deck={d} index={indexOf(d)} best={best[id]} onPick={pick} />
               })}
             </div>
           </section>
         ))}
 
-        <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 1 } as React.CSSProperties}>
+        {save.settings.showBuiltInDecks && <section className="shelf" aria-label="Quizmaster only" style={{ '--i': SHELVES.length + 2 } as React.CSSProperties}>
           <h2 className="section-label">Quizmaster only</h2>
           <div className="decks">
           {QUIZ_ONLY.map((d, i) => (
-            <DeckSlab key={d.id} deck={d} index={DECKS.length + 2 + i} best={undefined} onPick={setPicked} />
+            <DeckSlab key={d.id} deck={d} index={DECKS.length + 2 + i} best={undefined} onPick={pick} />
           ))}
           </div>
-        </section>
+        </section>}
 
         <footer className="legend mono">
           {canTilt ? (
@@ -121,7 +167,7 @@ export function Home({ onStart, onSettings }: { onStart: (s: RoundSpec) => void;
               <span>[ Tilt mode on your phone ]</span>
             </>
           )}
-          <span>[ Quiz: lock it before the buzzer ]</span>
+          {save.settings.showBuiltInDecks && <span>[ Quiz: lock it before the buzzer ]</span>}
         </footer>
       </main>
 
@@ -131,7 +177,7 @@ export function Home({ onStart, onSettings }: { onStart: (s: RoundSpec) => void;
         <SetupSheet
           deck={picked.deck}
           label={pad(picked.index)}
-          onClose={() => setPicked(null)}
+          onClose={closeSetup}
           onStart={onStart}
         />
       )}
@@ -167,20 +213,24 @@ function DeckSlab({
   index,
   best,
   onPick,
+  custom = false,
+  repoEntry,
 }: {
   deck: PlayableDeck
   index: number
   best: number | undefined
   onPick: (p: { deck: PlayableDeck; index: number }) => void
+  custom?: boolean
+  repoEntry?: Entry
 }) {
   const isMix = deck.id === MIX.id
   const isCollection = !!deck.sections?.length
   const isWide = isCollection || WIDE.has(deck.id)
   return (
     <button
-      className={`slab deck ${isMix ? 'mix tone-red' : `tone-${deck.tone}`} ${isWide ? 'wide' : ''}`}
+      className={`slab deck ${isMix ? 'mix tone-red' : `tone-${deck.tone}`} ${isWide ? 'wide' : ''} ${custom ? 'custom-deck-slab' : ''}`}
       onClick={() => onPick({ deck, index })}
-      aria-label={`${deck.title}, ${deck.tag}`}
+      aria-label={`${deck.title}, ${deck.tag}${repoEntry ? `, GitHub ${repoEntry.config.owner}/${repoEntry.config.repo}${repoEntry.status === "missing" ? ", Removed from repo" : repoEntry.status === "disconnected" ? ", Disconnected" : ""}` : ""}`}
     >
       {isMix ? (
         <>
@@ -228,10 +278,11 @@ function DeckSlab({
             {deck.beta && <span className="beta">Beta</span>}
             {best !== undefined && <span className="best">Best {best}</span>}
           </span>
-          <DeckArt id={deck.id} />
+          <DeckArt id={custom ? 'mix' : deck.id} />
           <span>
             <span className="deck-title">{deck.title}</span>
-            <span className="deck-tag">{deck.tag}</span>
+            <span className="deck-tag">{deck.tag}{custom && (deck.tag ? ' · ' : '') + deck.words.length + ' cards'}</span>
+            {repoEntry && <RepoDeckStatus entry={repoEntry} />}
           </span>
         </>
       )}

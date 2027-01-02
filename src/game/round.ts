@@ -1,8 +1,10 @@
 import type { Verdict } from './tilt'
 
+export type RoundVerdict = Verdict | 'timeout'
+
 export interface Answer {
   word: string
-  verdict: Verdict
+  verdict: RoundVerdict
 }
 
 export interface RoundState {
@@ -19,7 +21,7 @@ export function currentWord(s: RoundState): string | undefined {
   return s.queue[s.index]
 }
 
-export function answer(s: RoundState, verdict: Verdict): RoundState {
+export function answer(s: RoundState, verdict: RoundVerdict): RoundState {
   const word = currentWord(s)
   if (word === undefined) return s
   return { ...s, index: s.index + 1, answers: [...s.answers, { word, verdict }] }

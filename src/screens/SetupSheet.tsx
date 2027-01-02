@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RoundSpec } from '../App'
-import { deckById, type PlayableDeck } from '../data'
+import { deckById, reservedDeckIds, type PlayableDeck } from '../data'
 import { hasQuiz } from '../data/quiz'
 import { useBack } from '../lib/back'
 import { canTilt, isTouch, requestMotion } from '../lib/platform'
-import { DURATIONS, QUIZ_COUNTS, QUIZ_SECONDS, store, type Mode, type Settings } from '../store/storage'
+import { DURATIONS, CZOLKO_SECONDS, CZOLKO_COUNT, QUIZ_COUNTS, QUIZ_SECONDS, store, type Mode, type Settings, type WordControl } from '../store/storage'
 import { useSave } from '../store/useStore'
 import { CloseIcon, FlameIcon } from '../ui/Icons'
 
@@ -20,7 +20,7 @@ import { CloseIcon, FlameIcon } from '../ui/Icons'
  *   one-line summary with START — so a repeat game is a single tap, and each
  *   part of the summary is a chip that jumps back to its own step.
  */
-type Step = 'section' | 'mode' | 'time' | 'players' | 'style' | 'pace' | 'go'
+type Step = 'section' | 'mode' | 'format' | 'time' | 'players' | 'style' | 'pace' | 'go'
 
 interface Pace {
   id: string
@@ -53,7 +53,7 @@ export function SetupSheet({
   onClose: () => void
   onStart: (s: RoundSpec) => void
 }) {
-  const { settings, best } = useSave()
+  const { settings, best, czolkoBest } = useSave()
 
   // For a collection, the parent plays as "All" and each section as itself.
   const sectionChoices = deck.sections ? [deck, ...deck.sections] : null
@@ -64,11 +64,13 @@ export function SetupSheet({
   const quizOK = hasQuiz(active.id)
   // Resolve the saved mode against what this deck and device allow, without
   // overwriting the saved preference for other decks.
-  let mode: Mode = settings.mode
+  const czolko = settings.gameFormat === 'czolko'
+  const wordMode = czolko ? settings.czolkoControl : settings.classicControl
+  let mode: Mode = settings.mode === 'quiz' && quizOK ? 'quiz' : wordMode
   if (!wordsOK) mode = 'quiz'
-  if (mode === 'quiz' && !quizOK) mode = canTilt ? 'tilt' : 'swipe'
   if (mode === 'tilt' && !canTilt) mode = 'swipe'
   const isQuiz = mode === 'quiz'
+  const wordBest = czolko ? czolkoBest : best
   const solo = settings.quizPlayers === 'solo'
 
   const modeChoices: Mode[] = [
@@ -80,7 +82,7 @@ export function SetupSheet({
   const pathFor = (quiz: boolean, isSolo: boolean): Step[] => [
     ...(sectionChoices ? (['section'] as const) : []),
     ...(modeChoices.length > 1 ? (['mode'] as const) : []),
-    ...(quiz ? (['players', ...(isSolo ? [] : (['style'] as const)), 'pace'] as const) : (['time'] as const)),
+    ...(quiz ? (['players', ...(isSolo ? [] : (['style'] as const)), 'pace'] as const) : (['format', 'time'] as const)),
     'go',
   ]
   const steps = pathFor(isQuiz, solo)
@@ -95,10 +97,18 @@ export function SetupSheet({
     setCustom(false)
     setStep(next)
   }
+  // A control explicitly chosen in this questionnaire takes precedence over
+  // the other format's remembered control. Without an explicit choice, the
+  // two formats keep their independent remembered preferences.
+  const chosenControl = useRef<WordControl | null>(null)
+
   /** Save a choice, then advance — recomputing the path, since choices change it. */
   function choose(patch: Partial<Settings>, from: Step) {
+    if (patch.mode === 'tilt' || patch.mode === 'swipe') chosenControl.current = patch.mode
+    else if (patch.mode === 'quiz') chosenControl.current = null
+    if (patch.gameFormat && chosenControl.current) patch = { ...patch, mode: chosenControl.current }
     store.updateSettings(patch)
-    const s = { ...store.get().settings }
+    const s = store.get().settings
     const path = pathFor((patch.mode ?? mode) === 'quiz', s.quizPlayers === 'solo')
     go(path[path.indexOf(from) + 1] ?? 'go')
   }
@@ -135,7 +145,7 @@ export function SetupSheet({
             count: settings.quizCount,
             solo,
           }
-        : { deckId: active.id, mode, seconds: settings.seconds },
+        : { deckId: active.id, mode, format: settings.gameFormat, seconds: czolko ? settings.czolkoSeconds : settings.seconds },
     )
   }
 
@@ -143,7 +153,7 @@ export function SetupSheet({
     tilt: { title: 'Tilt', note: 'Phone on your forehead. Nod down if you got it, look up to pass.' },
     swipe: canTilt
       ? { title: 'Swipe', note: 'Hold it up. Swipe down if you got it, swipe up to pass.' }
-      : { title: 'Classic', note: 'Screen facing away. Buttons or the ↓ ↑ keys.' },
+      : { title: 'Swipe', note: 'Screen facing away. Buttons or the ↓ ↑ keys.' },
     quiz: { title: 'Quiz', note: 'A quizmaster asks, the clock ticks, the answer drops at zero.' },
   }
 
@@ -152,12 +162,12 @@ export function SetupSheet({
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="sheet tone-paper" role="dialog" aria-modal="true" aria-label={`${deck.title} setup`}>
+      <section className={`sheet tone-paper${reservedDeckIds.has(deck.id) ? "" : " custom-deck-sheet"}`} role="dialog" aria-modal="true" aria-label={`${deck.title} setup`}>
         <div className="sheet-head">
           <div className="sheet-id">
             <span className="mono">
               Deck {label} · {active === deck ? deck.tag : active.tag}
-              {!isQuiz && best[active.id] !== undefined && ` · Best ${best[active.id]}`}
+              {!isQuiz && wordBest[active.id] !== undefined && ` · ${czolko ? 'Czółko' : 'Classic'} best ${wordBest[active.id]}`}
             </span>
             <h2 className="sheet-title compact">{deck.title}</h2>
           </div>
@@ -211,18 +221,28 @@ export function SetupSheet({
             </>
           )}
 
+          {step === 'format' && !isQuiz && (
+            <>
+              <h3 className="step-q">Game format</h3>
+              <div className="choices">
+                <Choice index={0} title="Classic" note="One timer for the whole round." on={!czolko} onClick={() => choose({ gameFormat: 'classic' }, 'format')} />
+                <Choice index={1} title="Czółko" note="10 cards, a fresh timer for each." on={czolko} onClick={() => choose({ gameFormat: 'czolko' }, 'format')} />
+              </div>
+            </>
+          )}
+
           {step === 'time' && (
             <>
-              <h3 className="step-q">How long is a round?</h3>
+              <h3 className="step-q">{czolko ? 'Time per card' : 'How long is a round?'}</h3>
               <div className="tiles">
-                {DURATIONS.map((sec) => (
+                {(czolko ? CZOLKO_SECONDS : DURATIONS).map((sec) => (
                   <button
                     key={sec}
-                    className={`slab tile ${settings.seconds === sec ? 'on' : ''}`}
-                    onClick={() => choose({ seconds: sec }, 'time')}
+                    className={`slab tile ${(czolko ? settings.czolkoSeconds : settings.seconds) === sec ? 'on' : ''}`}
+                    onClick={() => choose(czolko ? { czolkoSeconds: sec } : { seconds: sec }, 'time')}
                   >
                     <b>{sec}</b>
-                    <span className="mono">sec · {TIME_NOTE[sec]}</span>
+                    <span className="mono">sec · {czolko ? 'per card' : TIME_NOTE[sec]}</span>
                   </button>
                 ))}
               </div>
@@ -366,9 +386,14 @@ export function SetupSheet({
                     </button>
                   </>
                 ) : (
-                  <button className="chip" onClick={() => go('time', 'back')}>
-                    {settings.seconds} sec
-                  </button>
+                  <>
+                    <button className="chip" onClick={() => go('format', 'back')}>
+                      {czolko ? 'Czółko' : 'Classic'}
+                    </button>
+                    <button className="chip" onClick={() => go('time', 'back')}>
+                      {czolko ? `${Math.min(CZOLKO_COUNT, new Set(active.words).size)} cards · ${settings.czolkoSeconds}s each` : `${settings.seconds} sec`}
+                    </button>
+                  </>
                 )}
                 <span className="mono chip-hint">Tap to change</span>
               </div>

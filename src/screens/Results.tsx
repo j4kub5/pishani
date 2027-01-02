@@ -1,5 +1,5 @@
 import type { RoundSpec } from '../App'
-import { deckById } from '../data'
+import { deckById, MIX_ID, reservedDeckIds } from '../data'
 import { score, type Answer } from '../game/round'
 import { useBack } from '../lib/back'
 
@@ -18,24 +18,28 @@ export function Results({
 }) {
   const deck = deckById(spec.deckId)!
   const got = score(answers)
+  const czolko = spec.format === 'czolko'
+  const passed = answers.filter(a => a.verdict === 'pass').length
+  const timedOut = answers.filter(a => a.verdict === 'timeout').length
   useBack(onHome)
 
   return (
     <div className="screen">
-      <main className="results">
+      <main className={`results${czolko ? " czolko-results" : ""}${deck.id !== MIX_ID && reservedDeckIds.has(deck.id) ? "" : " custom-deck-results"}`}>
         <div className="section-label mono">
-          Round over — {deck.title} · {deck.tag}
+          Round over — {czolko && 'Czółko · '}{deck.title} · {deck.tag}
         </div>
         <header className="results-hero">
           <div className="big-score" aria-label={`${got} correct`}>
-            {got}
+            {czolko ? `${got}/${answers.length}` : got}
           </div>
           <div className="mono">
             Correct
             <br />
-            {answers.length - got} passed
+            {passed} passed
             <br />
-            {spec.seconds} sec · {spec.mode}
+            {czolko && <>{timedOut} timeout<br /></>}
+            {spec.seconds} sec{czolko && ' per card'} · {spec.mode}
           </div>
           {isBest && got > 0 && <span className="stamp">New best</span>}
         </header>
@@ -46,8 +50,8 @@ export function Results({
           <ol className="word-list">
             {answers.map((a, i) => (
               <li key={`${i}-${a.word}`} className={a.verdict}>
-                <span className="n">{a.verdict === 'correct' ? '✓' : '✕'} {String(i + 1).padStart(2, '0')}</span>
-                <span>{a.word}</span>
+                <span className="n">{a.verdict === 'correct' ? '✓' : a.verdict === 'timeout' ? '◷' : '✕'} {String(i + 1).padStart(2, '0')}</span>
+                <span>{a.word}{a.verdict === 'timeout' && <small className="mono timeout-label"> · Timeout</small>}</span>
               </li>
             ))}
           </ol>

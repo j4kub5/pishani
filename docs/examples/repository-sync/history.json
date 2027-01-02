@@ -1,0 +1,11 @@
+{
+  "id": "repo-fixture-history",
+  "title": "Historia Polski",
+  "tag": "Historia",
+  "blurb": "Public smoke-test example",
+  "words": [
+    "Mieszko I",
+    "Bitwa pod Grunwaldem",
+    "Konstytucja 3 maja"
+  ]
+}
