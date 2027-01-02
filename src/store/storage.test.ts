@@ -110,3 +110,13 @@ it('keeps Czółko records separate while sharing seen words and history',()=>{
  expect(saved.history[1].format??'classic').toBe('classic')
  s.resetStats();expect(s.get().czolkoBest).toEqual({})
 })
+
+
+it('migrates and persists progressive tilt haptics independently of master vibration', () => {
+  expect(parse(null).settings.progressiveTiltHaptics).toBe(true)
+  expect(parse('{"v":0,"settings":{"vibration":false}}').settings).toMatchObject({vibration:false,progressiveTiltHaptics:true})
+  expect(parse('{"v":0,"settings":{"progressiveTiltHaptics":"false"}}').settings.progressiveTiltHaptics).toBe(true)
+  const b=memory(); const s=createStore(b)
+  s.updateSettings({progressiveTiltHaptics:false}); s.updateSettings({vibration:false}); s.updateSettings({vibration:true})
+  expect(createStore(b).get().settings.progressiveTiltHaptics).toBe(false)
+})

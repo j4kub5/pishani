@@ -77,3 +77,21 @@ it('still exposes manual controls when no tilt readings arrive',async()=>{
  await click(host.querySelector<HTMLElement>('.stage')!);await advance(3000)
  expect(host.querySelector('.manual')).not.toBeNull()
 })
+
+
+it.each(['classic','czolko'] as const)('progressive haptics in %s precede and never replace the verdict', async format => {
+ vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+ const vibrate=vi.fn(()=>true); Object.defineProperty(navigator,'vibrate',{configurable:true,value:vibrate})
+ try {
+  store.updateSettings({sound:false,vibration:true})
+  await render(<Round spec={{deckId:deck.id,mode:'tilt',seconds:30,format}} onQuit={()=>{}} onDone={()=>{}}/>)
+  await act(async()=>motion(0)); await click(host.querySelector<HTMLElement>('.stage')!); await advance(3100)
+  vibrate.mockClear()
+  for(let i=0;i<4;i++){await act(async()=>motion(-3));await advance(80)}
+  expect(vibrate.mock.calls.length).toBeGreaterThan(0)
+  expect(host.querySelector('.tally b')?.textContent).toBe('0')
+  for(let i=0;i<5;i++){await act(async()=>motion(-15));await advance(50)}
+  expect(host.querySelector('.tally b')?.textContent).toBe('1')
+  expect(vibrate).toHaveBeenLastCalledWith(45)
+ } finally {Reflect.deleteProperty(navigator,'vibrate')}
+})
