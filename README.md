@@ -75,6 +75,26 @@ Put the phone in the middle of the group.
 
 In tilt mode the countdown starts by itself once the phone is held upright on a forehead, or you can tap to start. If the device has no motion sensor (a desktop, say), the round falls back to swipe plus on-screen buttons. On a keyboard, ↓ or Space means correct and ↑ means pass.
 
+## Troubleshooting on Android / Chrome
+
+### Tilt does not work (motion sensors)
+
+Chrome can block access to the accelerometer and other motion sensors. This may happen again after moving to a new phone, reinstalling or changing browser settings, even if the PWA is installed and the phone has working sensors. A missing-motion-sensor message or swipe/manual fallback in Tilt mode can therefore be a permission issue, not missing hardware.
+
+1. Open **Chrome** itself (not just the installed PWA).
+2. Open **⋮ → Settings → Site settings → Motion sensors** and enable access to motion sensors (**Allowed** / **Allow sites to use motion sensors**). On a Polish phone: **Ustawienia → Ustawienia witryn → Czujniki ruchu → Zezwalaj** (labels may vary).
+3. Check the site-specific permission as well: open [Pishani](https://j4kub5.github.io/pishani/) in Chrome, tap the site controls icon next to the address, then **Permissions → Motion sensors → Allow**, if present. Alternatively, open **Site settings → All sites**, select `j4kub5.github.io`, and remove any motion-sensor block for that origin. Prefer a site-specific allow where offered.
+4. Close and reopen the PWA, then start a new round in **Tilt** mode. Hold the phone upright, then nod down or look up. Use **Swipe** if the browser still cannot provide sensor readings.
+
+This setting controls motion detection, not vibration. It was required on the maintainer's Pixel, including after migration to a Pixel 11 Pro. No app reinstallation or clearing site data is necessary just to change this permission (clearing site data can remove local decks and scores). See [Chrome Help: site permissions](https://support.google.com/chrome/answer/114662?co=GENIE.Platform%3DAndroid&hl=en).
+
+### Vibration does not work
+
+PWA vibration depends on the browser, device and system settings. In Pishani **Settings**, use **Test vibration** (500 ms) and **Test pulses** (a sample of the progressive timing). These explicit tests work independently of the saved game vibration preferences. The result reports API availability, return value, page visibility and user activation where available; even a true return value does not prove that the motor actually vibrated.
+
+For normal play, enable **Vibration** and, optionally, **Progressive Tilt Haptics**. Check Android's vibration/haptics settings, silent/Do Not Disturb modes and power saving. An independent [Google Vibration API demo](https://googlechrome.github.io/samples/vibration/index.html) can help distinguish a device/browser issue from a Pishani issue. The maintainer reported no vibration in either Pishani or the independent demo on a Pixel 11 Pro despite enabled touch feedback and normal sound mode; the exact cause remains unconfirmed. There is no separate standard Chrome Vibration API site permission. On browsers without working vibration (including iOS Safari), gameplay remains available with sound and visual feedback. See [MDN: Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate).
+
+
 ## Decks
 
 | | |
@@ -104,7 +124,7 @@ The style mixes three things: raw civic-concrete architecture, the Swiss Interna
 - **Anti-design.** The MIX slab is knocked 0.6° off the grid, a hollow deck name falls off the ready screen, and a stamped "NEW BEST" appears on the results screen.
 - **Deck art.** Every slab has a geometric pictogram drawn like a civic-building poster: an art-deco cinema, a thali from above, a skyline under a red sun. The pictograms are inline SVG in the slab's own colours, and cut-outs let the concrete show through.
 - **Dark mode.** "Night concrete" uses dark slabs, pale rules and a grey cantilever shadow. Choose Auto, Light or Dark in settings, or use the toggle on the home screen. During a round the word always shows light on black.
-- **Feedback.** The whole screen floods signal green for correct, safety orange for pass and red at the end of the round. Each one comes with a synthesised beep and, on Android, a vibration.
+- **Feedback.** The whole screen floods signal green for correct, safety orange for pass and red at the end of the round. Each one comes with a synthesised beep and, on devices and browsers with working Vibration API support, an optional vibration.
 
 <p>
   <img src="docs/screenshots/04-ready.webp" width="400" alt="Ready screen">

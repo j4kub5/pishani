@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { deckById } from '../data'
 import type { Sensitivity } from '../game/tilt'
 import { useBack } from '../lib/back'
+import { testVibration } from '../lib/haptics'
 import { canTilt } from '../lib/platform'
 import { store, type Theme } from '../store/storage'
 import { useSave } from '../store/useStore'
@@ -34,6 +35,7 @@ function OnOff({ value, onChange, label, disabled = false }: { value: boolean; o
 export function Settings({ onBack }: { onBack: () => void }) {
   const { settings, history } = useSave()
   const [confirmReset, setConfirmReset] = useState(false)
+  const [vibrationResult, setVibrationResult] = useState('')
   useBack(onBack)
 
   return (
@@ -84,6 +86,16 @@ export function Settings({ onBack }: { onBack: () => void }) {
           <OnOff label="Progressive Tilt Haptics" value={settings.progressiveTiltHaptics && settings.vibration} disabled={!settings.vibration} onChange={(progressiveTiltHaptics) => store.updateSettings({ progressiveTiltHaptics })} />
         </div>
         )}
+        <div className="row">
+          <span className="label">
+            Vibration test<small>Manual test, regardless of game settings</small>
+          </span>
+          <div className="seg" role="group" aria-label="Vibration diagnostics">
+            <button onClick={() => setVibrationResult(testVibration(500))}>Test vibration</button>
+            <button onClick={() => setVibrationResult(testVibration([12,228,22,138,32]))}>Test pulses</button>
+          </div>
+        </div>
+        {vibrationResult && <p className="prose" role="status">{vibrationResult}</p>}
         {canTilt && (
         <div className="row">
           <span className="label">

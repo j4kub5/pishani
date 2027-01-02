@@ -70,3 +70,7 @@ Run `node scripts/repo-sync-smoke.mjs` in a **different fresh disposable Chrome 
 ## Czółko format
 
 Before starting a word round, choose **Classic** (one shared round timer) or **Czółko** (up to ten distinct cards with a separate timer for each). The last format, controls and individual time preferences are remembered. Czółko defaults to 30 seconds per card; 10, 15, 20, 30, 45 and 60 seconds are available. A short deck yields fewer cards, with no repeats within the round. Tilt, Swipe and existing keyboard controls work as before. If the card expires, Timeout counts as zero and the next card receives its full time after the feedback animation. Results distinguish Correct, Pass and Timeout. Best scores are separate by deck and format; recent history and seen-word priority are shared. Classic remains the default for legacy saves. Local, repository and visible MIX decks work offline once downloaded; Quiz is unchanged.
+
+## Android troubleshooting
+
+If Tilt does not work on a new phone or PWA installation, check **Chrome → Settings → Site settings → Motion sensors** and the site-specific permission for `j4kub5.github.io`. See [the README troubleshooting guide](../README.md#troubleshooting-on-android--chrome) for the full instructions, safe reopening of the PWA and vibration diagnostics. Do not clear site data to change a motion permission; that can remove locally stored decks and scores.

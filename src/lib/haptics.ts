@@ -39,3 +39,16 @@ export function createProgressiveHaptics(vibrate: typeof buzz = buzz) {
     },
   }
 }
+
+/** Explicit diagnostic only. An accepted API call is not a hardware check. */
+export function testVibration(pattern: number | number[]): string {
+  const active = navigator.userActivation?.hasBeenActive
+  const context = 'Page: ' + document.visibilityState + '; user activation: ' + (active === undefined ? 'unknown' : active ? 'yes' : 'no') + '.'
+  let result: string
+  if (typeof navigator.vibrate !== 'function') result = 'Vibration API unavailable.'
+  else {
+    try { result = 'Vibration API returned ' + navigator.vibrate(pattern) + '.' }
+    catch { result = 'Vibration API threw an error.' }
+  }
+  return result + ' ' + context + ' This does not confirm physical vibration. If you feel nothing, check browser/device support and Android vibration settings.'
+}
