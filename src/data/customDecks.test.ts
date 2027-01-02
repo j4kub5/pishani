@@ -171,3 +171,7 @@ describe('safe writes and statistics', () => {
     }
   })
 })
+
+it('reports ordinary forbidden third-party HTTPS imports as HTTP errors, not GitHub rate limits',async()=>{
+  await expect(fetchDeck('https://example.com/deck.json',new Set(),async()=>new Response(null,{status:403}))).rejects.toThrow('Download failed (HTTP 403).')
+})

@@ -112,3 +112,19 @@ it.each([{vibration:false,progressiveTiltHaptics:true},{vibration:true,progressi
   else expect(vibrate).not.toHaveBeenCalled()
  } finally {Reflect.deleteProperty(navigator,'vibrate')}
 })
+
+it('Classic rejects an answer after the absolute deadline even before the next timer tick',async()=>{
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+  store.updateSettings({sound:false,vibration:false})
+  const done=vi.fn()
+  await render(<Round spec={{deckId:deck.id,mode:'swipe',seconds:30,format:'classic'}} onQuit={()=>{}} onDone={done}/>)
+  await click(host.querySelector<HTMLElement>('.stage')!);await advance(3000)
+  const now=vi.spyOn(performance,'now').mockReturnValue(performance.now()+30001)
+  try{
+    await act(async()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'})))
+    expect(host.querySelector('.tally b')?.textContent).toBe('0')
+    expect(host.querySelector('.flood.timeup')).not.toBeNull()
+    await advance(1500)
+    expect(done).toHaveBeenCalledWith([],false)
+  }finally{now.mockRestore()}
+})
