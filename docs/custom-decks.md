@@ -74,3 +74,5 @@ Before starting a word round, choose **Classic** (one shared round timer) or **C
 ## Android troubleshooting
 
 If Tilt does not work on a new phone or PWA installation, check **Chrome → Settings → Site settings → Motion sensors** and the site-specific permission for `j4kub5.github.io`. See [the README troubleshooting guide](../README.md#troubleshooting-on-android--chrome) for the full instructions, safe reopening of the PWA and vibration diagnostics. Do not clear site data to change a motion permission; that can remove locally stored decks and scores.
+
+If vibration is absent, **turn off Android Silent Mode first** (select Ring in the volume panel). This restored both progressive and confirmation vibrations on the maintainer's Pixel 11 Pro in the installed Chrome PWA. See the [vibration troubleshooting guide](../README.md#vibration-does-not-work).
