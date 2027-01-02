@@ -95,3 +95,20 @@ it.each(['classic','czolko'] as const)('progressive haptics in %s precede and ne
   expect(vibrate).toHaveBeenLastCalledWith(45)
  } finally {Reflect.deleteProperty(navigator,'vibrate')}
 })
+
+
+it.each([{vibration:false,progressiveTiltHaptics:true},{vibration:true,progressiveTiltHaptics:false}])('either vibration setting suppresses guidance: %o', async prefs => {
+ vi.useFakeTimers({toFake:['setTimeout','clearTimeout','setInterval','clearInterval','performance']})
+ const vibrate=vi.fn(()=>true); Object.defineProperty(navigator,'vibrate',{configurable:true,value:vibrate})
+ try {
+  store.updateSettings({sound:false,...prefs})
+  await render(<Round spec={{deckId:deck.id,mode:'tilt',seconds:30}} onQuit={()=>{}} onDone={()=>{}}/>)
+  await act(async()=>motion(0)); await click(host.querySelector<HTMLElement>('.stage')!); await advance(3100)
+  vibrate.mockClear()
+  for(let i=0;i<4;i++){await act(async()=>motion(3));await advance(80)}
+  expect(vibrate).not.toHaveBeenCalled()
+  for(let i=0;i<5;i++){await act(async()=>motion(15));await advance(50)}
+  if(prefs.vibration) expect(vibrate).toHaveBeenLastCalledWith([20,50,20])
+  else expect(vibrate).not.toHaveBeenCalled()
+ } finally {Reflect.deleteProperty(navigator,'vibrate')}
+})

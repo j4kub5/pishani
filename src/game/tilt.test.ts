@@ -132,3 +132,13 @@ describe('eligible tilt progress', () => {
     det.push(20, 320); expect(det.progress).toBeGreaterThan(.25)
   })
 })
+
+
+it('does not resume guidance merely because the detector rearmed at a residual tilt', () => {
+  const det = createTiltDetector({...tiltConfig('med'), smoothing:1})
+  det.push(-40,0); expect(det.push(-40,32)).toBe('correct')
+  det.push(-12,50); det.push(-12,210)
+  expect(det.progress).toBe(0)
+  det.push(-10,230); expect(det.progress).toBe(0)
+  det.push(0,250); det.push(-12,270); expect(det.progress).toBeCloseTo(12/35)
+})
