@@ -6,9 +6,11 @@ This is an independent fork of [SAQLAINAP/Pishani](https://github.com/SAQLAINAP/
 
 Pishani is a Heads Up–style party game with desi and global decks. Put the phone on your forehead and your friends shout clues. Nod down if you got it, look up to pass.
 
-After initial loading and any desired deck downloads, gameplay works **offline** as a PWA or an Android APK, fits every screen from 320px phones to tablets, and uses a "Montgomery brutalist" UI.
+After initial loading and any desired deck downloads, gameplay works **offline** as a PWA, fits every screen from 320px phones to tablets, and uses a "Montgomery brutalist" UI.
 
 **[▶ Play this fork (web/PWA)](https://j4kub5.github.io/pishani/)**
+
+**Distribution:** This fork is distributed exclusively as a web app / installable PWA via GitHub Pages. It does not publish APK downloads or GitHub Releases. The original project's APK and releases are separate and do not include the fork's additions.
 
 Upstream: [Original web game](https://saqlainap.github.io/pishani/) · [Original APK (not this fork)](https://github.com/SAQLAINAP/pishani/releases/latest/download/pishani.apk)
 
@@ -129,12 +131,12 @@ The style mixes three things: raw civic-concrete architecture, the Swiss Interna
 |---|---|
 | App | React 19 + TypeScript + Vite. No router, because the app is a small state machine (`src/App.tsx`) |
 | Offline | `vite-plugin-pwa` precaches the build, including fonts. Imported/synchronized decks are stored locally; initial downloads and refreshes need connectivity. |
-| Android | Capacitor 8 wraps the same `dist/`, and `@capacitor/screen-orientation` locks landscape during a round |
+| Android | Inherited Capacitor 8 source and orientation support are retained; this fork does not distribute an APK. |
 | Tilt | Fused `GravitySensor` or `devicemotion` fallback → pitch angle → EMA smoothing → calibrated hysteresis state machine (`src/game/tilt.ts`) |
 | Storage (v0) | Settings and game statistics in `pishani:v0`; custom decks and repository snapshots in separate versioned localStorage records |
 | Sound | Web Audio oscillators, with no audio files |
 | Haptics | Optional `navigator.vibrate()` pulses on supported devices; no amplitude control |
-| CI | GitHub Actions builds the APK and deploys the PWA to Pages |
+| CI | GitHub Actions tests and deploys the PWA to Pages; inherited Android build tooling is not a public distribution channel for this fork. |
 
 Why read gravity rather than device orientation angles? A phone standing upright on a forehead sits right where Euler angles hit gimbal lock. See [DECISIONS.md](DECISIONS.md) for the reasoning behind this and every other decision.
 
@@ -148,18 +150,16 @@ npm run dev           # http://localhost:5173
 npm test              # tilt / swipe / shuffle / storage / deck-integrity tests
 npm run build         # PWA in dist/
 npm run icons         # regenerate PWA + Android icons and splash from public/favicon.svg
-npm run android:apk   # local APK (needs the Android SDK). CI does this for you
+npm run android:apk   # optional inherited local build tooling (needs Android SDK); not distributed
 ```
 
 Screenshots are regenerated with `npm install --no-save puppeteer-core`, then `npm run dev -- --port 5199`, then `npm run screenshots`.
 
-### Getting the APK
+### Distribution
 
-- **Fork releases:** see [this repository's releases](https://github.com/j4kub5/pishani/releases) for available assets. A `v*` tag triggers the Android APK workflow.
-- **Upstream APK:** the [original releases](https://github.com/SAQLAINAP/pishani/releases) belong to SAQLAINAP and do not contain this fork's additions.
-- **Per commit:** every push to `main` uploads a debug APK as an artifact of the *Android APK* workflow.
+This fork has no downloadable APK and no GitHub Releases. Use the [web app / PWA](https://j4kub5.github.io/pishani/) directly, or install it from a supported browser. The inherited Android project and local build tooling are retained for development only; they are not a supported distribution channel.
 
-It's a debug-signed build, so Android will ask you to allow installs from this source.
+The [original project's APK and releases](https://github.com/SAQLAINAP/pishani/releases) belong to upstream and do not contain this fork's additions.
 
 ## Project layout
 
