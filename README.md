@@ -180,3 +180,7 @@ scripts/               icon + screenshot generators
 ## License
 
 MIT
+
+## Fork versioning
+
+Each functional pull request is one update, with at most one application-version increment. Further commits and fixes within that PR, and documentation/test-only changes, do not increment the version. The version is recorded in `package.json` and the root entries of `package-lock.json`. This fork does not create release tags, GitHub Releases or APK distributions; it is published as a PWA on GitHub Pages.
